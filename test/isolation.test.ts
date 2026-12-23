@@ -27,11 +27,13 @@ const saveMessage = (tx: PoolClient, brand: string, id: string, phone: string) =
   tx.query(`insert into messages (brand, event_id, phone, seq, sent_at, text, content_hash, next_at)
             values ($1, $2, $3, 1, now(), 'secret text', 'h', now()) on conflict do nothing`, [brand, id, phone]);
 const openRefund = (tx: PoolClient, id: string, amount: number, state: string, phone = RINA) =>
-  tx.query(`insert into refunds (brand, order_id, phone, amount_bdt, state, reason) values ('aurora', $1, $2, $3, $4, 'test')`,
+  tx.query(`insert into refunds (brand, order_id, phone, amount_bdt, state, reason, needs_person) values ('aurora', $1, $2, $3, $4, 'test', false)`,
     [id, phone, amount, state]);
+const staffAccount = (username: string, brand: string) =>
+  owner.query(`insert into staff_accounts (username, brand, password_hash) values ($1, $2, 'x')`, [username, brand]);
 
 beforeEach(async () => {
-  await owner.query('truncate orders, messages, refunds, tasks, audit, outbox, markers, open_questions, staff_sessions, staff_accounts cascade');
+  await owner.query('truncate orders, messages, refunds, tasks, audit, outbox, markers, open_questions, staff_sessions, staff_accounts, policies cascade');
   await order('aurora', 'ORD-1', RINA);
   await order('aurora', 'ORD-2', KARIM);
   await order('bytekart', 'ORD-1', RINA);
@@ -153,6 +155,78 @@ describe('refunds', () => {
     expect(await db.asWorker(async (tx) => (await tx.query('select * from refunds')).rowCount)).toBe(1);
     await expect(db.asWorker((tx) => tx.query('select * from orders'))).rejects.toMatchObject(DENIED);
     await expect(db.asWorker((tx) => tx.query('select * from messages'))).rejects.toMatchObject(DENIED);
+  });
+});
+
+describe('fixes from the review of the first tables', () => {
+  test('a packed order can be stored, an unknown status cannot', async () => {
+    await owner.query(`update orders set status = 'packed' where order_id = 'ORD-2'`);
+    await expect(owner.query(`update orders set status = 'teleported'`)).rejects.toMatchObject({ code: '23514' });
+  });
+
+  test('every customer table refuses a phone in another format', async () => {
+    const bad = '01711000001';
+    const inserts = {
+      messages: `insert into messages (brand, event_id, phone, seq, sent_at, text, content_hash, next_at) values ('aurora', 'e1', $1, 1, now(), 't', 'h', now())`,
+      open_questions: `insert into open_questions (brand, phone, kind, event_id, expires_at) values ('aurora', $1, 'cancel', 'e1', now())`,
+      tasks: `insert into tasks (brand, phone, kind) values ('aurora', $1, 'handover')`,
+      outbox: `insert into outbox (brand, phone, kind, body) values ('aurora', $1, 'x', 'x')`,
+    };
+    for (const [table, sql] of Object.entries(inserts)) {
+      await expect(owner.query(sql, [bad]), table).rejects.toMatchObject({ code: '23514' });
+      await owner.query(sql, [RINA]);
+    }
+  });
+
+  test('only a real account of the same brand can approve a refund or close a task', async () => {
+    await staffAccount('nadia', 'aurora');
+    await staffAccount('tariq', 'bytekart');
+    await db.asCustomer('aurora', RINA, (tx) => openRefund(tx, 'ORD-9', 6800, 'awaiting_approval'));
+    await db.asCustomer('aurora', RINA, (tx) => tx.query(`insert into tasks (brand, phone, kind) values ('aurora', $1, 'handover')`, [RINA]));
+    const approve = (who: string) => db.asStaff('aurora', (tx) =>
+      tx.query(`update refunds set state = 'ready', approved_by = $1, approved_at = now()`, [who]));
+    const close = (who: string) => db.asStaff('aurora', (tx) =>
+      tx.query(`update tasks set state = 'done', done_by = $1, done_at = now()`, [who]));
+    for (const who of ['nobody', 'tariq']) {
+      await expect(approve(who), who).rejects.toMatchObject({ code: '23503' });
+      await expect(close(who), who).rejects.toMatchObject({ code: '23503' });
+    }
+    expect((await approve('nadia')).rowCount).toBe(1);
+    expect((await close('nadia')).rowCount).toBe(1);
+  });
+
+  test('a small refund also waits for a person, unless code says it need not', async () => {
+    const small = (state: string) => db.asCustomer('aurora', RINA, (tx) =>
+      tx.query(`insert into refunds (brand, order_id, phone, amount_bdt, state, reason) values ('aurora', 'ORD-1', $1, 1500, $2, 'damaged')`, [RINA, state]));
+    await expect(small('ready')).rejects.toMatchObject({ code: '23514' });
+    await small('awaiting_approval');
+    await expect(db.asWorker((tx) => tx.query(`update refunds set state = 'sending'`))).rejects.toMatchObject({ code: '23514' });
+    await expect(db.asWorker((tx) => tx.query('update refunds set needs_person = false'))).rejects.toMatchObject(DENIED);
+  });
+
+  test('the same request opens one task per order, and can open again once that is done', async () => {
+    const ask = () => db.asCustomer('aurora', RINA, (tx) =>
+      tx.query(`insert into tasks (brand, phone, kind, order_id) values ('aurora', $1, 'return', 'ORD-1') on conflict do nothing`, [RINA]));
+    await ask();
+    expect((await ask()).rowCount).toBe(0);
+    await owner.query(`update tasks set state = 'done'`);
+    expect((await ask()).rowCount).toBe(1);
+  });
+
+  test('customers get only approved texts of their brand, and two policies cannot start together', async () => {
+    await staffAccount('nadia', 'aurora');
+    const policy = (brand: string, version: number) => owner.query(
+      `insert into policies (brand, version, starts_at, settings, created_by) values ($1, $2, '2026-03-01', '{}', 'test')`, [brand, version]);
+    await policy('aurora', 1);
+    await policy('bytekart', 1);
+    await expect(policy('aurora', 2)).rejects.toMatchObject({ code: '23505' });
+    await db.asStaff('aurora', (tx) => tx.query(`insert into reply_texts (brand, policy_version, text_key, language, body, drafted_by)
+      values ('aurora', 1, 'cancel_done', 'english', 'Done', 'model'), ('aurora', 1, 'refund_sent', 'english', 'Sent', 'model')`));
+    await db.asStaff('aurora', (tx) => tx.query(`update reply_texts set approved_by = 'nadia', approved_at = now() where text_key = 'cancel_done'`));
+    const keys = (brand: string) => db.asCustomer(brand, RINA, async (tx) =>
+      (await tx.query('select text_key from reply_texts')).rows.map((r) => r.text_key));
+    expect(await keys('aurora')).toEqual(['cancel_done']);
+    expect(await keys('bytekart')).toEqual([]);
   });
 });
 
