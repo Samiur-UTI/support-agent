@@ -1,6 +1,7 @@
 import type { Client } from 'pg';
 import { Db } from '../../src/db/db.js';
 import { PaymentsClient } from '../../src/payments/payments.client.js';
+import { RefundActions } from '../../src/refunds/refund.actions.js';
 import { RefundWorker } from '../../src/refunds/refund.worker.js';
 import { testConfig } from './config.js';
 import { freshDatabase } from './database.js';
@@ -23,9 +24,10 @@ export async function refundSetup(paymentsUrl?: string) {
     Object.assign(worker.timings, { leaseMs: 5_000, idleMs: 10, afterErrorMs: 10, lookupRetryMs: 0, markerRetryMs: 1, backoffMs: () => 0 });
     return worker;
   };
+  const actions = new RefundActions(db, new PaymentsClient(config));
 
   return {
-    owner, db, provider, newWorker, worker: newWorker(),
+    owner, db, provider, actions, newWorker, worker: newWorker(),
     close: async () => { await db.onApplicationShutdown(); if (!paymentsUrl) await provider.close(); await drop(); },
   };
 }
