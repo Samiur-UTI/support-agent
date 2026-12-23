@@ -6,3 +6,4 @@ dist/
 coverage/
 eval-report.json
 .harness/
+release-plan.json

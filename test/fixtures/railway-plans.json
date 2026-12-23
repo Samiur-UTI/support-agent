@@ -1,0 +1,381 @@
+{
+  "firstRelease": {
+    "destructive": false,
+    "changeSet": {
+      "changes": [
+        {
+          "address": "service.postgres",
+          "after": {
+            "postgres-volume": {
+              "mountPath": "/var/lib/postgresql/data",
+              "volume": "volume.postgres-volume"
+            }
+          },
+          "before": null,
+          "deployEffect": "deploy",
+          "details": [
+            "volumeAttachments.postgres-volume.mountPath (null → \"/var/lib/postgresql/data\")",
+            "volumeAttachments.postgres-volume.volume (null → \"volume.postgres-volume\")"
+          ],
+          "field": "volumeAttachments",
+          "kind": "resource.update",
+          "path": "resources.service.postgres.volumeAttachments",
+          "severity": "safe",
+          "summary": "Update postgres volumeAttachments.postgres-volume.mountPath, volumeAttachments.postgres-volume.volume"
+        },
+        {
+          "address": "service.migrate",
+          "after": {
+            "image": "ghcr.io/samiur-uti/support-agent-app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "type": "image"
+          },
+          "before": {
+            "image": "ghcr.io/samiur-uti/support-agent-app@sha256:7727e5a17a7865ffe3f18a60d18580540f393dce76f1e9472bf7a02448e42dc3",
+            "type": "image"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "source.image (\"ghcr.io/samiur-uti/support-agent-app@sha256:7727e5a17a7865ffe3f18a60d18580540f393dce76f1e9472bf7a02448e42dc3\" → \"ghcr.io/samiur-uti/support-agent-app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\")"
+          ],
+          "field": "source",
+          "kind": "resource.update",
+          "path": "resources.service.migrate.source",
+          "severity": "safe",
+          "summary": "Update migrate source.image"
+        },
+        {
+          "address": "service.app",
+          "after": {
+            "type": "literal",
+            "value": "30"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "app.RAILWAY_DEPLOYMENT_DRAINING_SECONDS (unset → «hidden»)"
+          ],
+          "kind": "variable.set",
+          "path": "resources.service.app.variables.RAILWAY_DEPLOYMENT_DRAINING_SECONDS",
+          "severity": "safe",
+          "summary": "Set variable app.RAILWAY_DEPLOYMENT_DRAINING_SECONDS",
+          "variable": "RAILWAY_DEPLOYMENT_DRAINING_SECONDS"
+        },
+        {
+          "address": "service.app",
+          "after": {
+            "type": "literal",
+            "value": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "app.RELEASE_DIGEST (unset → «hidden»)"
+          ],
+          "kind": "variable.set",
+          "path": "resources.service.app.variables.RELEASE_DIGEST",
+          "severity": "safe",
+          "summary": "Set variable app.RELEASE_DIGEST",
+          "variable": "RELEASE_DIGEST"
+        },
+        {
+          "address": "service.app",
+          "after": {
+            "image": "ghcr.io/samiur-uti/support-agent-app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "type": "image"
+          },
+          "before": {
+            "image": "ghcr.io/samiur-uti/support-agent-app@sha256:7727e5a17a7865ffe3f18a60d18580540f393dce76f1e9472bf7a02448e42dc3",
+            "type": "image"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "source.image (\"ghcr.io/samiur-uti/support-agent-app@sha256:7727e5a17a7865ffe3f18a60d18580540f393dce76f1e9472bf7a02448e42dc3\" → \"ghcr.io/samiur-uti/support-agent-app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\")"
+          ],
+          "field": "source",
+          "kind": "resource.update",
+          "path": "resources.service.app.source",
+          "severity": "safe",
+          "summary": "Update app source.image"
+        }
+      ]
+    }
+  },
+  "noChange": {
+    "destructive": false,
+    "changeSet": {
+      "changes": [
+        {
+          "address": "service.postgres",
+          "after": {
+            "postgres-volume": {
+              "mountPath": "/var/lib/postgresql/data",
+              "volume": "volume.postgres-volume"
+            }
+          },
+          "before": null,
+          "deployEffect": "deploy",
+          "details": [
+            "volumeAttachments.postgres-volume.mountPath (null → \"/var/lib/postgresql/data\")",
+            "volumeAttachments.postgres-volume.volume (null → \"volume.postgres-volume\")"
+          ],
+          "field": "volumeAttachments",
+          "kind": "resource.update",
+          "path": "resources.service.postgres.volumeAttachments",
+          "severity": "safe",
+          "summary": "Update postgres volumeAttachments.postgres-volume.mountPath, volumeAttachments.postgres-volume.volume"
+        }
+      ]
+    }
+  },
+  "otherMock": {
+    "destructive": false,
+    "changeSet": {
+      "changes": [
+        {
+          "address": "service.postgres",
+          "after": {
+            "postgres-volume": {
+              "mountPath": "/var/lib/postgresql/data",
+              "volume": "volume.postgres-volume"
+            }
+          },
+          "before": null,
+          "deployEffect": "deploy",
+          "details": [
+            "volumeAttachments.postgres-volume.mountPath (null → \"/var/lib/postgresql/data\")",
+            "volumeAttachments.postgres-volume.volume (null → \"volume.postgres-volume\")"
+          ],
+          "field": "volumeAttachments",
+          "kind": "resource.update",
+          "path": "resources.service.postgres.volumeAttachments",
+          "severity": "safe",
+          "summary": "Update postgres volumeAttachments.postgres-volume.mountPath, volumeAttachments.postgres-volume.volume"
+        },
+        {
+          "address": "service.mock",
+          "after": {
+            "image": "ghcr.io/samiur-uti/support-agent-mock@sha256:909dbd6db53f32c5342ac5335ab8f8650919b88624224dc64101d24cb7acb7d0",
+            "type": "image"
+          },
+          "before": {
+            "image": "ghcr.io/samiur-uti/support-agent-mock@sha256:809dbd6db53f32c5342ac5335ab8f8650919b88624224dc64101d24cb7acb7d0",
+            "type": "image"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "source.image (\"ghcr.io/samiur-uti/support-agent-mock@sha256:809dbd6db53f32c5342ac5335ab8f8650919b88624224dc64101d24cb7acb7d0\" → \"ghcr.io/samiur-uti/support-agent-mock@sha256:909dbd6db53f32c5342ac5335ab8f8650919b88624224dc64101d24cb7acb7d0\")"
+          ],
+          "field": "source",
+          "kind": "resource.update",
+          "path": "resources.service.mock.source",
+          "severity": "safe",
+          "summary": "Update mock source.image"
+        },
+        {
+          "address": "service.app",
+          "after": {
+            "type": "literal",
+            "value": "30"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "app.RAILWAY_DEPLOYMENT_DRAINING_SECONDS (unset → «hidden»)"
+          ],
+          "kind": "variable.set",
+          "path": "resources.service.app.variables.RAILWAY_DEPLOYMENT_DRAINING_SECONDS",
+          "severity": "safe",
+          "summary": "Set variable app.RAILWAY_DEPLOYMENT_DRAINING_SECONDS",
+          "variable": "RAILWAY_DEPLOYMENT_DRAINING_SECONDS"
+        },
+        {
+          "address": "service.app",
+          "after": {
+            "type": "literal",
+            "value": "sha256:7727e5a17a7865ffe3f18a60d18580540f393dce76f1e9472bf7a02448e42dc3"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "app.RELEASE_DIGEST (unset → «hidden»)"
+          ],
+          "kind": "variable.set",
+          "path": "resources.service.app.variables.RELEASE_DIGEST",
+          "severity": "safe",
+          "summary": "Set variable app.RELEASE_DIGEST",
+          "variable": "RELEASE_DIGEST"
+        }
+      ]
+    }
+  },
+  "noMock": {
+    "destructive": true,
+    "changeSet": {
+      "changes": [
+        {
+          "address": "service.postgres",
+          "after": {
+            "postgres-volume": {
+              "mountPath": "/var/lib/postgresql/data",
+              "volume": "volume.postgres-volume"
+            }
+          },
+          "before": null,
+          "deployEffect": "deploy",
+          "details": [
+            "volumeAttachments.postgres-volume.mountPath (null → \"/var/lib/postgresql/data\")",
+            "volumeAttachments.postgres-volume.volume (null → \"volume.postgres-volume\")"
+          ],
+          "field": "volumeAttachments",
+          "kind": "resource.update",
+          "path": "resources.service.postgres.volumeAttachments",
+          "severity": "safe",
+          "summary": "Update postgres volumeAttachments.postgres-volume.mountPath, volumeAttachments.postgres-volume.volume"
+        },
+        {
+          "address": "service.app",
+          "after": {
+            "type": "literal",
+            "value": "30"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "app.RAILWAY_DEPLOYMENT_DRAINING_SECONDS (unset → «hidden»)"
+          ],
+          "kind": "variable.set",
+          "path": "resources.service.app.variables.RAILWAY_DEPLOYMENT_DRAINING_SECONDS",
+          "severity": "safe",
+          "summary": "Set variable app.RAILWAY_DEPLOYMENT_DRAINING_SECONDS",
+          "variable": "RAILWAY_DEPLOYMENT_DRAINING_SECONDS"
+        },
+        {
+          "address": "service.app",
+          "after": {
+            "type": "literal",
+            "value": "sha256:7727e5a17a7865ffe3f18a60d18580540f393dce76f1e9472bf7a02448e42dc3"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "app.RELEASE_DIGEST (unset → «hidden»)"
+          ],
+          "kind": "variable.set",
+          "path": "resources.service.app.variables.RELEASE_DIGEST",
+          "severity": "safe",
+          "summary": "Set variable app.RELEASE_DIGEST",
+          "variable": "RELEASE_DIGEST"
+        },
+        {
+          "address": "service.mock",
+          "deployEffect": "deploy",
+          "kind": "resource.delete",
+          "path": "resources.service.mock",
+          "previous": {
+            "address": "service.mock",
+            "build": {
+              "buildEnvironment": "V3",
+              "builder": "RAILPACK"
+            },
+            "deploy": {
+              "ipv6EgressEnabled": false,
+              "multiRegionConfig": {
+                "ams": {
+                  "numReplicas": 1
+                }
+              },
+              "runtime": "V2",
+              "useLegacyStacker": false
+            },
+            "kind": "docker-image",
+            "name": "mock",
+            "source": {
+              "image": "ghcr.io/samiur-uti/support-agent-mock@sha256:809dbd6db53f32c5342ac5335ab8f8650919b88624224dc64101d24cb7acb7d0",
+              "type": "image"
+            },
+            "type": "service",
+            "variables": {
+              "PORT": {
+                "type": "preserve"
+              }
+            }
+          },
+          "severity": "destructive",
+          "summary": "Delete service mock"
+        }
+      ]
+    }
+  },
+  "otherPort": {
+    "destructive": false,
+    "changeSet": {
+      "changes": [
+        {
+          "address": "service.postgres",
+          "after": {
+            "postgres-volume": {
+              "mountPath": "/var/lib/postgresql/data",
+              "volume": "volume.postgres-volume"
+            }
+          },
+          "before": null,
+          "deployEffect": "deploy",
+          "details": [
+            "volumeAttachments.postgres-volume.mountPath (null → \"/var/lib/postgresql/data\")",
+            "volumeAttachments.postgres-volume.volume (null → \"volume.postgres-volume\")"
+          ],
+          "field": "volumeAttachments",
+          "kind": "resource.update",
+          "path": "resources.service.postgres.volumeAttachments",
+          "severity": "safe",
+          "summary": "Update postgres volumeAttachments.postgres-volume.mountPath, volumeAttachments.postgres-volume.volume"
+        },
+        {
+          "address": "service.app",
+          "after": {
+            "type": "literal",
+            "value": "3001"
+          },
+          "before": {
+            "type": "preserve"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "app.PORT («hidden» → «hidden»)"
+          ],
+          "kind": "variable.set",
+          "path": "resources.service.app.variables.PORT",
+          "severity": "safe",
+          "summary": "Update variable app.PORT",
+          "variable": "PORT"
+        },
+        {
+          "address": "service.app",
+          "after": {
+            "type": "literal",
+            "value": "30"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "app.RAILWAY_DEPLOYMENT_DRAINING_SECONDS (unset → «hidden»)"
+          ],
+          "kind": "variable.set",
+          "path": "resources.service.app.variables.RAILWAY_DEPLOYMENT_DRAINING_SECONDS",
+          "severity": "safe",
+          "summary": "Set variable app.RAILWAY_DEPLOYMENT_DRAINING_SECONDS",
+          "variable": "RAILWAY_DEPLOYMENT_DRAINING_SECONDS"
+        },
+        {
+          "address": "service.app",
+          "after": {
+            "type": "literal",
+            "value": "sha256:7727e5a17a7865ffe3f18a60d18580540f393dce76f1e9472bf7a02448e42dc3"
+          },
+          "deployEffect": "deploy",
+          "details": [
+            "app.RELEASE_DIGEST (unset → «hidden»)"
+          ],
+          "kind": "variable.set",
+          "path": "resources.service.app.variables.RELEASE_DIGEST",
+          "severity": "safe",
+          "summary": "Set variable app.RELEASE_DIGEST",
+          "variable": "RELEASE_DIGEST"
+        }
+      ]
+    }
+  }
+}
