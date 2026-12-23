@@ -1,0 +1,107 @@
+import { Controller, Get, Inject, Param, Post, Req, Res, UseFilters, UseGuards } from '@nestjs/common';
+import { CONFIG, type Config } from '../config.js';
+import { type ActionResult, RefundActions } from '../refunds/refund.actions.js';
+import { StaffErrors, StaffGuard } from './guard.js';
+import {
+  cookieOptions, field, NOTICE_COOKIE, readCookie, sendPage, SESSION_COOKIE, type StaffRequest, type StaffResponse,
+} from './http.js';
+import { type Staff, StaffLogin } from './login.js';
+import { MAX_TEXT, type Notice, packNotice, type RefundAction, refundNotice, taskNotice, TOO_LONG, unpackNotice } from './notices.js';
+import { listPage, outboxPage, testCustomersPage } from './pages.js';
+import { StaffData } from './staff.data.js';
+import { TestCustomers } from './test-customers.js';
+
+/**
+ * The guard has checked the session, and the CSRF token of every change, before any method here runs.
+ * Brand and username are always req.staff: an address or a form can name an order, but never a brand or a person.
+ */
+@Controller('staff')
+@UseGuards(StaffGuard)
+@UseFilters(StaffErrors)
+export class StaffController {
+  constructor(
+    @Inject(StaffLogin) private readonly login: StaffLogin,
+    @Inject(StaffData) private readonly data: StaffData,
+    @Inject(RefundActions) private readonly refunds: RefundActions,
+    @Inject(TestCustomers) private readonly testCustomers: TestCustomers,
+    @Inject(CONFIG) private readonly config: Config,
+  ) {}
+
+  @Get()
+  async list(@Req() req: StaffRequest, @Res() res: StaffResponse) {
+    const staff = req.staff!;
+    const [refunds, tasks] = await Promise.all([this.data.refunds(staff.brand), this.data.openTasks(staff.brand)]);
+    res.clearCookie(NOTICE_COOKIE, this.cookies()); // shown once
+    sendPage(res, listPage(staff, refunds, tasks, unpackNotice(readCookie(req, NOTICE_COOKIE))));
+  }
+
+  @Post('refunds/:orderId/approve')
+  approve(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('orderId') orderId: string) {
+    return this.decide(req, res, 'approve', orderId, ({ brand, username }, id) => this.refunds.approve(brand, id, username));
+  }
+
+  @Post('refunds/:orderId/reject')
+  reject(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('orderId') orderId: string) {
+    return this.decide(req, res, 'reject', orderId, ({ brand, username }, id, text) => this.refunds.reject(brand, id, username, text));
+  }
+
+  @Post('refunds/:orderId/try-again')
+  tryAgain(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('orderId') orderId: string) {
+    return this.decide(req, res, 'try-again', orderId, ({ brand, username }, id) => this.refunds.tryAgain(brand, id, username));
+  }
+
+  @Post('refunds/:orderId/settle')
+  settle(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('orderId') orderId: string) {
+    return this.decide(req, res, 'settle', orderId, ({ brand, username }, id, text) => this.refunds.settleByHand(brand, id, username, text));
+  }
+
+  @Post('tasks/:id/done')
+  async done(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('id') id: string) {
+    const { brand, username } = req.staff!;
+    this.backToList(res, taskNotice(await this.data.finishTask(brand, id, username)));
+  }
+
+  @Get('outbox')
+  async outbox(@Req() req: StaffRequest, @Res() res: StaffResponse) {
+    sendPage(res, outboxPage(req.staff!, await this.data.outbox(req.staff!.brand)));
+  }
+
+  @Get('test-customers')
+  async showTestCustomers(@Req() req: StaffRequest, @Res() res: StaffResponse) {
+    sendPage(res, testCustomersPage(req.staff!, await this.testCustomers.latest(req.staff!.brand)));
+  }
+
+  @Post('test-customers')
+  async newTestCustomer(@Req() req: StaffRequest, @Res() res: StaffResponse) {
+    await this.testCustomers.create(req.staff!.brand, req.staff!.username);
+    res.redirect(303, '/staff/test-customers');
+  }
+
+  @Post('logout')
+  async logOut(@Req() req: StaffRequest, @Res() res: StaffResponse) {
+    await this.login.logOut(readCookie(req, SESSION_COOKIE)!);
+    res.clearCookie(SESSION_COOKIE, this.cookies());
+    res.redirect(303, '/staff/login');
+  }
+
+  private cookies() {
+    return cookieOptions(this.config.staffCookieSecure);
+  }
+
+  private async decide(
+    req: StaffRequest, res: StaffResponse, action: RefundAction, fromUrl: string,
+    change: (staff: Staff, orderId: string, text: string) => Promise<ActionResult>,
+  ): Promise<void> {
+    // The address can hold anything. What is not an order ID becomes one that no order has.
+    const orderId = /^ORD-\d{1,20}$/.test(fromUrl) ? fromUrl : 'no-such-order';
+    const text = field(req, 'text');
+    if (text.length > MAX_TEXT) return this.backToList(res, TOO_LONG);
+    this.backToList(res, refundNotice(action, orderId, await change(req.staff!, orderId, text)));
+  }
+
+  /** Every change ends with a redirect, so reloading the page can't send the form again. */
+  private backToList(res: StaffResponse, notice: Notice): void {
+    res.cookie(NOTICE_COOKIE, packNotice(notice), { ...this.cookies(), maxAge: 60_000 });
+    res.redirect(303, '/staff');
+  }
+}

@@ -21,6 +21,7 @@ export function testConfig(over: Partial<Config> = {}, database = TEMPLATE): Con
     brandKeys: { aurora: 'key-a', bytekart: 'key-b', greenleaf: 'key-g' },
     db: { host: url.hostname, port: Number(url.port), database },
     dbRoleSecret: ROLE_SECRET,
+    staffCookieSecure: true,
     ...over,
   };
 }

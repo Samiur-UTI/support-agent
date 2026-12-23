@@ -14,12 +14,11 @@ export interface PayAnswer {
   refund: ProviderRefund | null;
 }
 
-const LOOKUP_TIMEOUT_MS = 5_000;
-/** The provider can pay and then answer 12 seconds late, so we wait longer than that. */
-const PAY_TIMEOUT_MS = 20_000;
-
 @Injectable()
 export class PaymentsClient {
+  /** The provider can pay and then answer 12 seconds late, so we wait longer than that. Tests make these shorter. */
+  readonly timeouts = { lookupMs: 5_000, payMs: 20_000 };
+
   constructor(@Inject(CONFIG) private readonly config: Config) {}
 
   /** What the provider remembers about one order. `null` means we could not ask. */
@@ -29,7 +28,7 @@ export class PaymentsClient {
     const query = new URLSearchParams({ tenant, order_id: orderId });
     try {
       const res = await fetch(`${this.config.paymentsUrl}/refunds?${query}`, {
-        signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+        signal: AbortSignal.timeout(this.timeouts.lookupMs),
       });
       if (res.status !== 200) return null;
       const body = (await res.json()) as { refunds?: unknown };
@@ -49,7 +48,7 @@ export class PaymentsClient {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'idempotency-key': key },
         body: JSON.stringify({ tenant, order_id: orderId, amount_bdt: amountBdt }),
-        signal: AbortSignal.timeout(PAY_TIMEOUT_MS),
+        signal: AbortSignal.timeout(this.timeouts.payMs),
       });
       const body = (await res.json()) as ProviderRefund;
       return { status: res.status, refund: res.status === 200 ? body : null };

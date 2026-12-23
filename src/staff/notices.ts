@@ -1,0 +1,83 @@
+import type { ActionResult } from '../refunds/refund.actions.js';
+import type { RefundState } from '../refunds/refund.records.js';
+
+/** One sentence at the top of the list after a click. */
+export interface Notice { good: boolean; text: string }
+export type RefundAction = 'approve' | 'reject' | 'try-again' | 'settle';
+
+export const MAX_TEXT = 500;
+
+/** Always Bangladesh time, wherever the server is. */
+export const when = (at: Date) => at.toLocaleString('en-GB', {
+  timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+});
+
+export const STATE_WORDS: Record<RefundState, string> = {
+  awaiting_approval: 'waiting for approval',
+  ready: 'approved and waiting to be sent',
+  sending: 'being sent',
+  unknown: 'sent, but the payment provider gave no clear answer yet',
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+  needs_review: 'stopped until a person looks at it',
+};
+
+// None of these says "refunded": only the provider's answer can confirm that.
+const DONE: Record<RefundAction, (orderId: string) => string> = {
+  approve: (id) => `You approved the refund for ${id}. The system will send it now.`,
+  reject: (id) => `You rejected the refund for ${id}. No money will be sent.`,
+  'try-again': (id) => `The system will try the refund for ${id} again. It checks with the payment provider first if money may have moved.`,
+  settle: (id) => `You closed the refund for ${id} by hand. The customer is told that it is confirmed.`,
+};
+
+const DECISIONS: Record<string, string> = {
+  refund_approved: 'approved it',
+  refund_rejected: 'rejected it',
+  refund_retried: 'chose to try it again',
+  refund_settled_by_hand: 'closed it by hand',
+};
+
+export function refundNotice(action: RefundAction, orderId: string, result: ActionResult): Notice {
+  if (result.ok) return { good: true, text: DONE[action](orderId) };
+  const nothing = (text: string): Notice => ({ good: false, text: `Nothing changed for ${orderId}. ${text}` });
+  switch (result.why) {
+    case 'not_found': return { good: false, text: 'Nothing changed. Your shop has no such refund.' };
+    case 'text_missing': return nothing(action === 'settle' ? 'Write a note that says how the money was paid.' : 'Write a reason.');
+    case 'may_already_be_paid':
+      return nothing('The money may already be with the customer, so it can’t be rejected. Use “Try again”, or check with the payment provider and settle it by hand.');
+    case 'provider_shows_a_payment':
+      return nothing('The payment provider already shows a payment for this order, so it can’t be rejected. Check it, then settle it by hand.');
+    case 'provider_not_reachable':
+      return nothing('The payment provider did not answer, so we can’t be sure that no money moved. Try again in a minute.');
+    case 'too_late': {
+      const { first, state } = result;
+      const who = !first ? 'It changed before your click.'
+        : first.action === 'refund_paused' ? `The customer changed their mind on ${when(first.at)}.`
+          : `${first.actor} was first and ${DECISIONS[first.action] ?? 'changed it'} on ${when(first.at)}.`;
+      return nothing(`${who} The refund is now ${STATE_WORDS[state]}.`);
+    }
+  }
+}
+
+export type TaskResult = { ok: true } | { ok: false; first: { by: string; at: Date } | null };
+
+export function taskNotice(result: TaskResult): Notice {
+  if (result.ok) return { good: true, text: 'The task is marked as done.' };
+  if (!result.first) return { good: false, text: 'Nothing changed. Your shop has no such task.' };
+  return { good: false, text: `Nothing changed. ${result.first.by} was first and marked this task as done on ${when(result.first.at)}.` };
+}
+
+export const TOO_LONG: Notice = { good: false, text: `Nothing changed. Keep the text under ${MAX_TEXT} characters.` };
+
+// The notice travels in a short-lived cookie. In the web address, anybody could send staff a link that says "approved".
+export const packNotice = (notice: Notice) => Buffer.from(JSON.stringify(notice)).toString('base64url');
+
+export function unpackNotice(cookie: string | undefined): Notice | null {
+  if (!cookie) return null;
+  try {
+    const { good, text } = JSON.parse(Buffer.from(cookie, 'base64url').toString('utf8'));
+    return typeof text === 'string' ? { good: good === true, text } : null;
+  } catch {
+    return null;
+  }
+}
