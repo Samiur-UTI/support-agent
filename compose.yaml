@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    init: true
+    environment:
+      PORT: 3000
+      PAYMENTS_URL: http://mock:9000
+      PROBE_KEY: ${PROBE_KEY:-local-probe-key}
+    ports: ["3000:3000"]
+    depends_on: [mock]
+
+  # No ports: only the app can reach the payment provider.
+  mock:
+    build:
+      context: .
+      dockerfile: mock/Dockerfile
+    init: true
