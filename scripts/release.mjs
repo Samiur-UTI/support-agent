@@ -54,6 +54,14 @@ async function waitFor(path, isGood, ms) {
   }
 }
 
+// "apply" ignores --project and only looks at the linked folder, while "plan" accepts it. So check before anything starts.
+if (!process.env.RAILWAY_TOKEN && !dryRun) {
+  const linked = spawnSync('npx', ['--yes', '@railway/cli@5.91.2', 'status', '--json'], { encoding: 'utf8', shell: process.platform === 'win32' });
+  if (linked.status !== 0 || !linked.stdout.includes(PROJECT[1])) {
+    stop('This folder is not linked to the Railway project. Run "railway link" here, or release from a folder that is. Nothing was changed.');
+  }
+}
+
 // 1. Plan, and refuse anything that is more than a release.
 rmSync(PLAN_FILE, { force: true }); // an old plan must never be read as this one
 if (!railway('plan', '--json', '--out', PLAN_FILE)) stop('Railway could not make a plan. Nothing was changed.');

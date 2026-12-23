@@ -22,7 +22,7 @@ Without the secret `RAILWAY_TOKEN` the release job says "NOT RELEASED" and does 
 GitHub, Actions, **rollback**, Run workflow, paste the older digest. Or:
 
     gh workflow run rollback.yml -f digest=sha256:<digest>
-    node scripts/release.mjs sha256:<digest>      # by hand, logged in to Railway
+    node scripts/release.mjs sha256:<digest>      # by hand, logged in to Railway, from a folder linked with "railway link"
 
 Then **revert the bad commit on `main`**. Otherwise the next push builds it again and releases it.
 
