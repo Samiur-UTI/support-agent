@@ -67,11 +67,9 @@ export class StaffData {
          where brand = $1 and id = $2 and state = 'open'
         returning phone, kind, order_id, event_id`, [brand, id, username])).rows[0];
       if (!task) return { ok: false, first: await this.whoFinished(tx, brand, id) };
-      // The order ID goes into the inputs, not into its own column. RefundActions reads the newest staff row of an order
-      // to say who decided on the refund first, and a finished task is not such a decision.
       await writeAudit(tx, {
-        brand, phone: task.phone, eventId: task.event_id ?? undefined, actorType: 'staff', actor: username, action: 'task_done',
-        inputs: { task_id: id, kind: task.kind, order_id: task.order_id },
+        brand, phone: task.phone, orderId: task.order_id ?? undefined, eventId: task.event_id ?? undefined, actorType: 'staff', actor: username, action: 'task_done',
+        inputs: { task_id: id, kind: task.kind },
       });
       return { ok: true };
     });

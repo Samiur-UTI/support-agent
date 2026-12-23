@@ -127,7 +127,7 @@ export class RefundActions {
     // Staff decisions, and a customer's change of mind. The worker's own steps are not decisions.
     const first = (await tx.query<EarlierDecision>(`
       select actor, action, at from audit
-       where brand = $1 and order_id = $2 and (actor_type = 'staff' or action = 'refund_paused')
+       where brand = $1 and order_id = $2 and ((actor_type = 'staff' and action like 'refund\\_%') or action = 'refund_paused')
        order by id desc limit 1`, [brand, orderId])).rows[0];
     return { ok: false, why: 'too_late', state: refund.state, first: first ?? null };
   }

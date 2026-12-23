@@ -36,6 +36,13 @@ describe('approve', () => {
     expect(await audit()).toHaveLength(1);
   });
 
+  test('a finished task on the same order is not named as the first decision', async () => {
+    await addRefund(s.owner, { amount: 6800, state: 'awaiting_approval' });
+    await s.actions.approve('aurora', 'ORD-1', 'nadia');
+    await s.owner.query(`insert into audit (brand, order_id, actor_type, actor, action) values ('aurora', 'ORD-1', 'staff', 'tariq', 'task_done')`);
+    expect(await s.actions.approve('aurora', 'ORD-1', 'tariq')).toMatchObject({ ok: false, first: { actor: 'nadia', action: 'refund_approved' } });
+  });
+
   test('only from awaiting_approval, only in the own brand, only by a real account', async () => {
     await addRefund(s.owner, { state: 'awaiting_approval' });
     expect(await s.actions.approve('bytekart', 'ORD-1', 'bina')).toEqual({ ok: false, why: 'not_found' });

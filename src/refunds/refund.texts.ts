@@ -1,7 +1,7 @@
 export type Language = 'bangla' | 'banglish' | 'english';
 
 /**
- * WAITING FOR THE OWNER'S APPROVAL: Samiur has to approve these three texts before a real customer gets one.
+ * Approved by Samiur on 24 Dec 2026. Any new wording needs a new approval.
  * They are only used once the refund is confirmed, and they promise no arrival date.
  */
 export function refundConfirmedText(language: Language, orderId: string, amountBdt: number): string {

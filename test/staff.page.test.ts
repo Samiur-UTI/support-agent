@@ -154,7 +154,7 @@ describe('tasks', () => {
     expect(await nadia.click(`/staff/tasks/${id}/done`)).toBe('The task is marked as done.');
     expect((await s.owner.query('select state, done_by, done_at from tasks')).rows).toEqual([{ state: 'done', done_by: 'nadia', done_at: expect.any(Date) }]);
     expect(await tariq.click(`/staff/tasks/${id}/done`)).toMatch(/^Nothing changed\. nadia was first and marked this task as done on \d/);
-    expect(await audit()).toMatchObject([{ phone: RINA, actor_type: 'staff', actor: 'nadia', action: 'task_done', inputs: { task_id: id, order_id: 'ORD-1' } }]);
+    expect(await audit()).toMatchObject([{ phone: RINA, actor_type: 'staff', actor: 'nadia', action: 'task_done', order_id: 'ORD-1', inputs: { task_id: id } }]);
     expect((await nadia.get('/staff')).body).toContain('Tasks (0)');
   });
 
