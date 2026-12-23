@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
+    "orders:report": "npm run build && node dist/orders/report.main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
