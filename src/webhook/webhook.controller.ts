@@ -44,7 +44,7 @@ export class WebhookController {
       console.error(`Could not save a message: ${(e as Error).message}`);
       throw new ServiceUnavailableException('The message was not saved. Please send the same event again');
     }
-    if (saved === 'clash') throw new ConflictException({ message: 'This event_id was already used for a different message', error: 'Conflict', statusCode: 409, used_by: brand });
+    if (saved === 'clash') throw new ConflictException('This event_id was already used for a different message');
 
     const done = saved.state === 'done';
     res.status(done ? HttpStatus.OK : HttpStatus.ACCEPTED);
