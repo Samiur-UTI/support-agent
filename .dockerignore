@@ -1,0 +1,8 @@
+# Allowlist: nothing enters an image unless it is named here.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!src
+!mock/mock_payments.py
