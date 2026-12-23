@@ -1,0 +1,13 @@
+import { readFile } from 'node:fs/promises';
+
+/** The client's file, unchanged. Two folders up from both src/orders and dist/orders. */
+export const ORDERS_FILE = new URL('../../data/orders.csv', import.meta.url);
+
+export async function readOrdersFile(file: URL = ORDERS_FILE): Promise<string> {
+  try {
+    // "fatal" refuses broken characters instead of quietly replacing them.
+    return new TextDecoder('utf-8', { fatal: true }).decode(await readFile(file));
+  } catch (e) {
+    throw new Error(`Cannot read the orders file: ${(e as Error).message}`);
+  }
+}

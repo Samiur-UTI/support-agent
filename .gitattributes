@@ -1,3 +1,4 @@
 * text=auto eol=lf
-# Client file, kept byte for byte.
+# Client files, kept byte for byte.
 mock/mock_payments.py -text
+data/orders.csv -text
