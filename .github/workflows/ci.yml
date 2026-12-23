@@ -8,8 +8,10 @@ permissions:
   contents: read
 
 concurrency:
+  # One run at a time per branch, in order. Without "queue: max" a third push would drop the second one's release.
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   test:
@@ -38,11 +40,52 @@ jobs:
       - name: Scan the whole history for keys
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
 
+  evaluate:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: local }
+        ports: ['5455:5432']
+        options: --health-cmd "pg_isready -U postgres -h 127.0.0.1" --health-interval 2s --health-retries 20
+    env: # test values for this job only
+      OWNER_DATABASE_URL: postgres://postgres:local@127.0.0.1:5455/postgres
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5455'
+      DB_NAME: postgres
+      DB_ROLE_SECRET: local-role-secret
+      PAYMENTS_URL: http://127.0.0.1:9000
+      PROBE_KEY: local-probe-key
+      BRAND_KEY_AURORA: local-aurora-key
+      BRAND_KEY_BYTEKART: local-bytekart-key
+      BRAND_KEY_GREENLEAF: local-greenleaf-key
+      EVAL_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: node dist/migrate.main.js
+      - name: Start the payment mock and the app
+        run: |
+          python3 mock/mock_payments.py > mock.log 2>&1 &
+          node dist/main.js > app.log 2>&1 &
+          curl -sS --fail --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3000/health/payments
+      - run: npm run eval
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: evaluation, path: eval-report.json }
+      - if: failure()
+        run: tail -n 50 app.log mock.log
+
   image:
     if: github.event_name == 'push'
-    needs: [test, secrets]
+    needs: [test, secrets, evaluate]
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: write }
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
@@ -59,3 +102,31 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - run: echo "App image digest ${{ steps.build.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    # Shared with rollback.yml, so the two never change Railway at the same time.
+    concurrency: { group: release, cancel-in-progress: false, queue: max }
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      DIGEST: ${{ needs.image.outputs.digest }}
+    steps:
+      - id: token
+        name: Is there a Railway token?
+        run: |
+          if [ -n "$RAILWAY_TOKEN" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "::warning::NOT RELEASED. The secret RAILWAY_TOKEN is missing. By hand: node scripts/release.mjs $DIGEST"
+          echo "**Not released:** the secret RAILWAY_TOKEN is missing." >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.token.outputs.found == 'true'
+        uses: actions/checkout@v7
+      - if: steps.token.outputs.found == 'true'
+        uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - if: steps.token.outputs.found == 'true'
+        run: npm ci
+      - if: steps.token.outputs.found == 'true'
+        run: node scripts/release.mjs "$DIGEST"
