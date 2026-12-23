@@ -31,3 +31,11 @@ Then **revert the bad commit on `main`**. Otherwise the next push builds it agai
   see it and fails after 5 minutes. Check that one in the Railway dashboard.
 
 `node scripts/release.mjs sha256:<digest> --dry-run` only makes and checks the plan.
+
+## Tried for real, 24 Dec 2026
+- **Blocked release:** commit `1791017` added an extra field to the 409 answer, on purpose. All 205 unit tests passed, but the
+  evaluation failed with `unexpected fields: used_by`, so no image was built. Commit `6218cd0` took it back.
+  [The blocked run](https://github.com/Samiur-UTI/support-agent/actions/runs/51465863729)
+- **Rollback:** from `sha256:5fd27438...` to `sha256:54597b9d...` in 25 s, then forward again in 36 s. `/health` was asked about
+  once a second, and all 83 answers were 200. The payment mock and PostgreSQL were not restarted.
+- Both were run by hand with `scripts/release.mjs`. The release job and the rollback workflow need `RAILWAY_TOKEN`.
