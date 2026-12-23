@@ -230,6 +230,31 @@ describe('fixes from the review of the first tables', () => {
   });
 });
 
+describe('ways out for a refund', () => {
+  test('a rejection needs a name from the same brand, and staff can reset the attempts', async () => {
+    await staffAccount('nadia', 'aurora');
+    await staffAccount('tariq', 'bytekart');
+    await db.asCustomer('aurora', RINA, (tx) => openRefund(tx, 'ORD-9', 6800, 'awaiting_approval'));
+    const reject = (who: string | null) => db.asStaff('aurora', (tx) =>
+      tx.query(`update refunds set state = 'rejected', closed_by = $1, attempts = 0`, [who]));
+    await expect(reject(null)).rejects.toMatchObject({ code: '23514' });
+    await expect(reject('tariq')).rejects.toMatchObject({ code: '23503' });
+    expect((await reject('nadia')).rowCount).toBe(1);
+  });
+
+  test('a confirmation can be saved only once per order', async () => {
+    const tell = (kind: string) => db.asWorker((tx) =>
+      tx.query(`insert into outbox (brand, phone, order_id, kind, body) values ('aurora', $1, 'ORD-1', $2, 'x')`, [RINA, kind]));
+    await tell('refund_confirmed');
+    await expect(tell('refund_confirmed')).rejects.toMatchObject({ code: '23505' });
+    await tell('other');
+  });
+
+  test('a payment type with a hidden line ending is refused', async () => {
+    await expect(owner.query(`update orders set payment = E'COD\\r'`)).rejects.toMatchObject({ code: '23514' });
+  });
+});
+
 test('pickup finds unfinished messages of every customer after a crash, but cannot read or answer them', async () => {
   await db.asCustomer('aurora', RINA, (tx) => saveMessage(tx, 'aurora', 'e1', RINA));
   await db.asCustomer('bytekart', KARIM, (tx) => saveMessage(tx, 'bytekart', 'e2', KARIM));
