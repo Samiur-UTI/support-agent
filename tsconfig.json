@@ -10,7 +10,8 @@
     "skipLibCheck": true,
     "types": ["node"],
     "rootDir": ".",
-    "outDir": "dist"
+    "outDir": "dist",
+    "rewriteRelativeImportExtensions": true
   },
   "include": ["src", "test", "eval", "scripts", "vitest.config.ts", ".railway/railway.ts"]
 }
