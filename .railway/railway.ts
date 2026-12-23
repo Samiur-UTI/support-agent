@@ -23,7 +23,7 @@ export default defineRailway(() => {
       PGDATA: '/var/lib/postgresql/data/pg16', // a folder of its own; the volume's root is not empty
     },
     volumeMounts: { '/var/lib/postgresql/data': dbData },
-    deploy: { sleepApplication: false },
+    deploy: { requiredMountPath: '/var/lib/postgresql/data', sleepApplication: false },
   });
   const dbHost = db.env.RAILWAY_PRIVATE_DOMAIN;
 
