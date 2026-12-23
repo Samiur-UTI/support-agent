@@ -10,7 +10,7 @@ export interface SavedMessage {
 }
 
 /** While this lasts, the request that saved the message owns it. After that, a restarted app may pick it up. */
-const LEASE_SECONDS = 30;
+export const MESSAGE_LEASE_SECONDS = 30;
 
 @Injectable()
 export class MessagesStore {
@@ -25,7 +25,7 @@ export class MessagesStore {
         `insert into messages (brand, event_id, phone, seq, sent_at, text, content_hash, next_at)
          values ($1, $2, $3, $4, $5, $6, $7, now() + $8 * interval '1 second')
          on conflict do nothing`,
-        [m.brand, m.eventId, m.phone, m.seq, m.sentAt, m.text, hash, LEASE_SECONDS],
+        [m.brand, m.eventId, m.phone, m.seq, m.sentAt, m.text, hash, MESSAGE_LEASE_SECONDS],
       );
       if (added.rowCount) return { state: 'received', reply: null, actions: null, policy_version: null };
 
