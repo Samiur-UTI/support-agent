@@ -61,6 +61,7 @@ describe('the brand key', () => {
     const env = { PAYMENTS_URL: 'x', PROBE_KEY: 'x', DB_HOST: 'x', DB_NAME: 'x', DB_ROLE_SECRET: 'x', BRAND_KEY_AURORA: 'a', BRAND_KEY_BYTEKART: 'b' };
     expect(() => loadConfig(env)).toThrow('BRAND_KEY_GREENLEAF');
     expect(() => loadConfig({ ...env, BRAND_KEY_GREENLEAF: 'a' })).toThrow('same BRAND_KEY');
+    expect(loadConfig({ ...env, BRAND_KEY_GREENLEAF: 'g' }).release).toBe('local');
     expect(loadConfig({ ...env, BRAND_KEY_GREENLEAF: 'g' }).brandKeys).toEqual({ aurora: 'a', bytekart: 'b', greenleaf: 'g' });
   });
 });

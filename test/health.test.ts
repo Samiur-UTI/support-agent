@@ -10,6 +10,8 @@ import { PaymentsClient } from '../src/payments/payments.client.js';
 
 const row = (tenant: string, order_id: string) => ({ tenant, order_id, amount_bdt: 1, refund_id: 'r' });
 
+const RELEASE = `sha256:${'b'.repeat(64)}`;
+
 let provider: Server;
 let app: INestApplication;
 let url: string;
@@ -35,7 +37,7 @@ beforeEach(async () => {
   await new Promise<void>((r) => provider.listen(0, '127.0.0.1', r));
   const paymentsUrl = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
   const module = await Test.createTestingModule({
-    imports: [AppModule.with(testConfig({ paymentsUrl }))],
+    imports: [AppModule.with(testConfig({ paymentsUrl, release: RELEASE }))],
   }).compile();
   app = module.createNestApplication();
   await app.listen(0, '127.0.0.1');
@@ -46,6 +48,10 @@ afterEach(async () => {
   await app.close();
   provider.closeAllConnections();
   provider.close();
+});
+
+test('names the release it runs, so a deploy can tell the new app from the old one', async () => {
+  expect(await (await fetch(`${url}/health`)).json()).toEqual({ ok: true, release: RELEASE });
 });
 
 test('counts only the probe refund, not other rows the provider returns', async () => {

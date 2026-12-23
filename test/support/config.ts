@@ -14,6 +14,7 @@ export const urlFor = (database: string) => {
 export function testConfig(over: Partial<Config> = {}, database = TEMPLATE): Config {
   const url = new URL(OWNER_URL);
   return {
+    release: 'local',
     port: 0,
     paymentsUrl: 'http://127.0.0.1:1',
     probeKey: 'right',

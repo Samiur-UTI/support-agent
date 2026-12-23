@@ -52,6 +52,10 @@ export default defineRailway(() => {
       PAYMENTS_URL: `http://${mock.env.RAILWAY_PRIVATE_DOMAIN}:9000`,
       DB_HOST: dbHost,
       DB_NAME,
+      // /health answers with this, so the release script can tell the new app from the old one.
+      RELEASE_DIGEST: appDigest,
+      // By default Railway kills the old app at once. This gives it 30 s to finish the messages it is working on.
+      RAILWAY_DEPLOYMENT_DRAINING_SECONDS: '30',
       // Secrets are set once with the CLI, never written here.
       DB_ROLE_SECRET: preserve(),
       PROBE_KEY: preserve(),

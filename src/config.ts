@@ -1,6 +1,8 @@
 export const BRANDS = ['aurora', 'bytekart', 'greenleaf'] as const;
 
 export interface Config {
+  /** Digest of the image this app runs from, or 'local' outside Railway. */
+  release: string;
   port: number;
   paymentsUrl: string;
   probeKey: string;
@@ -27,6 +29,7 @@ function readBrandKeys(env: NodeJS.ProcessEnv): Record<string, string> {
 /** Reads every setting once at start, so a missing one stops the app instead of failing later. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
+    release: env.RELEASE_DIGEST?.trim() || 'local',
     port: Number(env.PORT ?? 3000),
     paymentsUrl: required(env, 'PAYMENTS_URL').replace(/\/+$/, ''),
     probeKey: required(env, 'PROBE_KEY'),

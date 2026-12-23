@@ -12,9 +12,10 @@ export class HealthController {
     @Inject(CONFIG) private readonly config: Config,
   ) {}
 
+  /** Names the release, because during a deploy the old app still answers here. */
   @Get()
   alive() {
-    return { ok: true };
+    return { ok: true, release: this.config.release };
   }
 
   /** Proves the private call works, and whether the provider still remembers the test refund. */
