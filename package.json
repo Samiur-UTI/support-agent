@@ -11,7 +11,8 @@
     "start": "node dist/main.js",
     "orders:report": "npm run build && node dist/orders/report.main.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:kill": "npm run build && node test/kill/run.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",
