@@ -14,8 +14,6 @@ export interface PointResult extends Totals {
   kills: number;
   /** Kills where the database and the provider both showed the intended state right after the death. */
   proven: number;
-  /** Refunds that were "sending" at the moment of a kill, added up. */
-  inFlight: number;
   seconds: number;
 }
 
@@ -91,7 +89,6 @@ export async function runPoint(place: Place, target: number, log: (text: string)
   const sent: string[] = [];
   const killed: string[] = [];
   let proven = 0;
-  let inFlight = 0;
   let port = 0; // changes with every start of the app
   let done = false;
 
@@ -120,12 +117,10 @@ export async function runPoint(place: Place, target: number, log: (text: string)
   async function look(orderId: string): Promise<Seen> {
     const row = (await owner.query(`
       select m.state as message, m.attempts as claims, r.state as refund,
-             (select count(*) from outbox where order_id = $1)::int as confirmations,
-             (select count(*) from refunds where state = 'sending')::int as in_flight
+             (select count(*) from outbox where order_id = $1)::int as confirmations
         from messages m left join refunds r on r.order_id = $1
        where m.event_id = 'event-' || $1`, [orderId])).rows[0];
     if (!row) throw new Error(`the app stopped at ${orderId}, which is not a test order`);
-    inFlight += row.in_flight;
     const atProvider = (await providerList(mock.url)).filter((r) => r.order_id === orderId);
     return { message: row.message, messageClaims: row.claims, refund: row.refund, confirmations: row.confirmations, atProvider };
   }
@@ -163,6 +158,6 @@ export async function runPoint(place: Place, target: number, log: (text: string)
   const totals = await check(owner, mock.url, sent);
   return {
     ...totals, violations: [...problems, ...totals.violations],
-    point, kills: killed.length, proven, inFlight, seconds: Math.round((Date.now() - started) / 1_000),
+    point, kills: killed.length, proven, seconds: Math.round((Date.now() - started) / 1_000),
   };
 }

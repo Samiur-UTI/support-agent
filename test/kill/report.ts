@@ -6,7 +6,7 @@ const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' 
 
 export interface Run { results: PointResult[]; startedAt: Date; seconds: number }
 
-const total = (results: PointResult[], key: 'kills' | 'proven' | 'orders' | 'confirmed' | 'confirmedByLookup' | 'withPerson' | 'refundedTwice' | 'inFlight') =>
+const total = (results: PointResult[], key: 'kills' | 'proven' | 'orders' | 'confirmed' | 'confirmedByLookup' | 'withPerson' | 'refundedTwice') =>
   results.reduce((sum, r) => sum + r[key], 0);
 const violations = (results: PointResult[]) => results.reduce((sum, r) => sum + r.violations.length, 0);
 
@@ -50,7 +50,7 @@ ${results.map((r) => row([r.point, ...numbers(r)])).join('\n')}
 
 - **Proven:** the process ended with SIGKILL, and right after that the database and the provider both showed the state that belongs to this point.
 - **Found by lookup:** the answer was lost, and the app found the refund in the provider's list after the restart. It did not pay again.
-- When a kill hit, other refunds were often in flight too. Counted over all kills, ${total(results, 'inFlight')} refunds were in the state \`sending\`.
+- The app sends up to four refunds at once, so one kill can interrupt others too, at any step. They are checked in the same way.
 ${failed ? `\n## Violations\n\n${results.flatMap((r) => r.violations.map((v) => `- ${r.point}: ${v}`)).join('\n')}\n` : ''}
 ## What was checked at the end
 
