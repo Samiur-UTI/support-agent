@@ -14,6 +14,7 @@ services:
       BRAND_KEY_AURORA: ${BRAND_KEY_AURORA:-local-aurora-key}
       BRAND_KEY_BYTEKART: ${BRAND_KEY_BYTEKART:-local-bytekart-key}
       BRAND_KEY_GREENLEAF: ${BRAND_KEY_GREENLEAF:-local-greenleaf-key}
+      STAFF_COOKIE_SECURE: 'false' # this computer has no https; everywhere else the cookie needs it
       DB_HOST: db
       DB_NAME: postgres
     ports: ["3000:3000"]
@@ -29,6 +30,11 @@ services:
     environment:
       <<: *database
       OWNER_DATABASE_URL: postgres://postgres:local@db:5432/postgres
+      # username:brand:password. Local values only, and only this job gets them.
+      STAFF_ACCOUNTS: "${STAFF_ACCOUNTS:-\
+        nadia:aurora:local-only-aurora-1,tariq:aurora:local-only-aurora-2,\
+        bina:bytekart:local-only-bytekart-1,omar:bytekart:local-only-bytekart-2,\
+        gita:greenleaf:local-only-greenleaf-1,hasan:greenleaf:local-only-greenleaf-2}"
     depends_on:
       db: { condition: service_healthy }
 

@@ -8,6 +8,8 @@ export interface Config {
   brandKeys: Record<string, string>;
   db: { host: string; port: number; database: string };
   dbRoleSecret: string;
+  /** False only on a developer's computer, where the page has no https. */
+  staffCookieSecure: boolean;
 }
 
 export const CONFIG = Symbol('CONFIG');
@@ -24,6 +26,12 @@ function readBrandKeys(env: NodeJS.ProcessEnv): Record<string, string> {
   return keys;
 }
 
+function readSecureCookie(env: NodeJS.ProcessEnv): boolean {
+  const value = env.STAFF_COOKIE_SECURE?.trim() || 'true';
+  if (value !== 'true' && value !== 'false') throw new Error('STAFF_COOKIE_SECURE must be true or false');
+  return value === 'true';
+}
+
 /** Reads every setting once at start, so a missing one stops the app instead of failing later. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
@@ -33,5 +41,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     brandKeys: readBrandKeys(env),
     db: { host: required(env, 'DB_HOST'), port: Number(env.DB_PORT ?? 5432), database: required(env, 'DB_NAME') },
     dbRoleSecret: required(env, 'DB_ROLE_SECRET'),
+    staffCookieSecure: readSecureCookie(env),
   };
 }
