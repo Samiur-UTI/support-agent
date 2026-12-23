@@ -1,4 +1,4 @@
-import { database, defineRailway, image, preserve, project, service } from 'railway/iac';
+import { defineRailway, image, preserve, project, service, volume } from 'railway/iac';
 
 const REGISTRY = 'ghcr.io/samiur-uti';
 
@@ -9,9 +9,23 @@ const MOCK_DIGEST = 'sha256:809dbd6db53f32c5342ac5335ab8f8650919b88624224dc64101
 const appDigest = process.env.APP_DIGEST ?? '';
 if (!/^sha256:[0-9a-f]{64}$/.test(appDigest)) throw new Error('Set APP_DIGEST to the sha256 digest of the app image');
 
+const DB_NAME = 'support_agent';
+
 export default defineRailway(() => {
-  // Not postgres(): that installs version 18.
-  const db = database('postgres', 'postgres', { image: 'ghcr.io/railwayapp-templates/postgres-ssl:16' });
+  // A plain service, not Railway's database helper: the helper starts version 18 first,
+  // and version 16 then refuses the files it left behind. This is also the image the tests use.
+  const dbData = volume('postgres-volume', { sizeMB: 500, region: 'ams' });
+  const db = service('postgres', {
+    source: image('postgres:16-alpine'),
+    env: {
+      POSTGRES_PASSWORD: preserve(),
+      POSTGRES_DB: DB_NAME,
+      PGDATA: '/var/lib/postgresql/data/pg16', // a folder of its own; the volume's root is not empty
+    },
+    volumeMounts: { '/var/lib/postgresql/data': dbData },
+    deploy: { sleepApplication: false },
+  });
+  const dbHost = db.env.RAILWAY_PRIVATE_DOMAIN;
 
   // No public domain for the mock or the database.
   const mock = service('mock', {
@@ -27,7 +41,7 @@ export default defineRailway(() => {
   const migrate = service('migrate', {
     source: appImage,
     start: 'node dist/migrate.main.js',
-    env: { OWNER_DATABASE_URL: db.env.DATABASE_URL, DB_ROLE_SECRET: preserve() },
+    env: { OWNER_DATABASE_URL: `postgres://postgres:${db.env.POSTGRES_PASSWORD}@${dbHost}:5432/${DB_NAME}`, DB_ROLE_SECRET: preserve() },
     deploy: { restartPolicyType: 'ON_FAILURE', restartPolicyMaxRetries: 3, sleepApplication: false },
   });
 
@@ -36,8 +50,8 @@ export default defineRailway(() => {
     env: {
       PORT: '3000',
       PAYMENTS_URL: `http://${mock.env.RAILWAY_PRIVATE_DOMAIN}:9000`,
-      DB_HOST: db.env.PGHOST,
-      DB_NAME: db.env.PGDATABASE,
+      DB_HOST: dbHost,
+      DB_NAME,
       // Secrets are set once with the CLI, never written here.
       DB_ROLE_SECRET: preserve(),
       PROBE_KEY: preserve(),
@@ -45,5 +59,5 @@ export default defineRailway(() => {
     deploy: { healthcheckPath: '/health', healthcheckTimeout: 60, sleepApplication: false },
   });
 
-  return project('support-agent', { resources: [db, mock, migrate, app] });
+  return project('support-agent', { resources: [dbData, db, mock, migrate, app] });
 });
