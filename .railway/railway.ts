@@ -41,7 +41,7 @@ export default defineRailway(() => {
   const migrate = service('migrate', {
     source: appImage,
     start: 'node dist/migrate.main.js',
-    env: { OWNER_DATABASE_URL: `postgres://postgres:${db.env.POSTGRES_PASSWORD}@${dbHost}:5432/${DB_NAME}`, DB_ROLE_SECRET: preserve() },
+    env: { OWNER_DATABASE_URL: `postgres://postgres:${db.env.POSTGRES_PASSWORD}@${dbHost}:5432/${DB_NAME}`, DB_ROLE_SECRET: preserve(), STAFF_ACCOUNTS: preserve() },
     deploy: { restartPolicyType: 'ON_FAILURE', restartPolicyMaxRetries: 3, sleepApplication: false },
   });
 
