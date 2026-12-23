@@ -63,7 +63,7 @@ The agent still tells the customer what the file does say. For a change, it open
 | 166 | GreenLeaf ORD-1044 | +880*******302 | The status is empty | Cancel, change the address, open a return or refund: every rule depends on the status |
 | 174 | GreenLeaf ORD-1052 | +880*******894 | The status is empty | Cancel, change the address, open a return or refund: every rule depends on the status |
 
-**Aurora ORD-1005 may be a reversal of Aurora ORD-1044.** Same customer, item, quantity and day, with BDT -13,600 against BDT 13,600. It could also be a typing mistake. Please tell us which.
+**Aurora ORD-1005 may be a reversal of Aurora ORD-1044.** Same customer, item, quantity and day, with BDT -13,600 against BDT 13,600. It could also be a typing mistake. Please tell us which. Until then the agent changes neither: the money for Aurora ORD-1044 may already have gone back.
 
 ## Possible double orders
 

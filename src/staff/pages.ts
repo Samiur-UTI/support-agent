@@ -4,6 +4,15 @@ import { MAX_TEXT, type Notice, type RefundAction, STATE_WORDS, when } from './n
 import type { OrderFacts, OutboxRow, RefundRow, TaskRow } from './staff.data.js';
 import type { TestCustomer } from './test-customers.js';
 
+const PROBLEM_WORDS: Record<string, string> = {
+  blank_status: 'the status is empty',
+  bad_date: 'the date is impossible',
+  negative_total: 'the total is below zero',
+  changed_duplicate: 'the same order ID came twice with different content',
+  possible_double: 'the customer may have ordered this twice by mistake',
+  possible_reversal: 'another order with the same amount below zero may mean this money already went back',
+};
+
 const BRAND_NAMES: Record<string, string> = { aurora: 'Aurora', bytekart: 'ByteKart', greenleaf: 'GreenLeaf' };
 const money = (bdt: number) => `BDT ${bdt.toLocaleString('en-US')}`;
 
@@ -70,7 +79,7 @@ ${fact('New address', o.address)}`;
 
 function warnings(o: OrderFacts): SafeHtml {
   return html`
-${o.problems?.length ? html`<p class="warn">Problem in the order data: ${o.problems.join(', ')}</p>` : null}
+${o.problems?.length ? html`<p class="warn">Problem in the order data: ${o.problems.map((p) => PROBLEM_WORDS[p] ?? p).join(', ')}</p>` : null}
 ${o.message && html`<p>The customer wrote:</p><blockquote>${o.message}</blockquote>`}`;
 }
 

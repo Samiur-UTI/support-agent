@@ -1,7 +1,7 @@
-import type { Entry, OrderRow, Problem, Report } from './clean.js';
+import { type Entry, isReversalOf, type OrderRow, type Problem, type Report } from './clean.js';
 
 /** Why a row is undecided, and what the agent does not do while it is. */
-const REASONS: Record<Exclude<Problem, 'possible_double'>, { why: string; refuses: string }> = {
+const REASONS: Record<Exclude<Problem, 'possible_double' | 'possible_reversal'>, { why: string; refuses: string }> = {
   blank_status: { why: 'The status is empty', refuses: 'Cancel, change the address, open a return or refund: every rule depends on the status' },
   bad_date: { why: 'The date is impossible or unreadable', refuses: 'Cancel, change the address, open a return or refund: it cannot count the days' },
   negative_total: { why: 'The total is below zero', refuses: 'Cancel, change the address, open a return or refund: the amount cannot be trusted' },
@@ -18,12 +18,10 @@ const table = (head: string[], rows: string[][]) =>
   [head, head.map(() => '---'), ...rows].map((r) => `| ${r.map(cell).join(' | ')} |`).join('\n');
 
 /** A positive order that matches a negative one in everything but the sign. */
-const reversalOf = (order: OrderRow, all: Entry[]) => all.find(({ order: o }) =>
-  o.brand === order.brand && o.phone === order.phone && o.item === order.item && o.qty === order.qty
-  && o.order_date === order.order_date && o.total_bdt === -order.total_bdt)?.order;
+const reversalOf = (order: OrderRow, all: Entry[]) => all.find((e) => isReversalOf(order, e.order))?.order;
 
 function undecidedRow({ line, order }: Entry, all: Entry[]): string[] {
-  const reasons = order.problems.filter((p) => p !== 'possible_double');
+  const reasons = order.problems.filter((p) => p !== 'possible_double' && p !== 'possible_reversal');
   const why = reasons.map((p) => {
     if (p === 'bad_date') return `${REASONS[p].why}: ${order.raw.order_date}`;
     if (p !== 'negative_total') return REASONS[p].why;
@@ -42,7 +40,7 @@ export function renderReport({ entries, totals }: Report): string {
   };
   const reversals = entries.flatMap(({ order }) => {
     const match = order.total_bdt < 0 && reversalOf(order, entries);
-    return match ? [`**${nameOf(order)} may be a reversal of ${nameOf(match)}.** Same customer, item, quantity and day, with ${taka(order.total_bdt)} against ${taka(match.total_bdt)}. It could also be a typing mistake. Please tell us which.`] : [];
+    return match ? [`**${nameOf(order)} may be a reversal of ${nameOf(match)}.** Same customer, item, quantity and day, with ${taka(order.total_bdt)} against ${taka(match.total_bdt)}. It could also be a typing mistake. Please tell us which. Until then the agent changes neither: the money for ${nameOf(match)} may already have gone back.`] : [];
   });
 
   return `# Orders file: what we cleaned and what we could not decide

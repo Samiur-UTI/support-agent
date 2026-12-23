@@ -5,10 +5,11 @@ import { pathToFileURL } from 'node:url';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { cleanOrders, readCsv, readDate, type OrderRow } from '../src/orders/clean.js';
-import { readOrdersFile } from '../src/orders/file.js';
+import { Db } from '../src/db/db.js';
+import { importName, readOrdersFile } from '../src/orders/file.js';
 import { importOrders } from '../src/orders/import.js';
 import { renderReport } from '../src/orders/report.js';
-import { urlFor } from './support/config.js';
+import { testConfig, urlFor } from './support/config.js';
 import { freshDatabase } from './support/database.js';
 
 const HEADER = 'order_id,tenant,phone,item,qty,total_bdt,order_date,status,payment';
@@ -42,6 +43,7 @@ describe("the client's file", async () => {
     expect(ids(rows, 'negative_total')).toEqual(['aurora ORD-1005']);
     expect(ids(rows, 'changed_duplicate')).toEqual([]);
     expect(ids(rows, 'possible_double')).toEqual(['bytekart ORD-1014', 'bytekart ORD-1015', 'bytekart ORD-1050', 'bytekart ORD-1056']);
+    expect(ids(rows, 'possible_reversal')).toEqual(['aurora ORD-1044']);
   });
 
   test('a possible double alone does not make a row undecided', () => {
@@ -178,5 +180,20 @@ describe('import', () => {
     await writeFile(at('broken.csv'), file(ROW, 'ORD-2,aurora'));
     await expect(importOrders(url, at('broken.csv'))).rejects.toThrow('Line 3: expected 9 fields, found 2');
     expect(await count()).toBe(0);
+  });
+
+  test('the app refuses to start until this file was imported', async () => {
+    const fresh = await freshDatabase();
+    const db = new Db(testConfig({}, fresh.name));
+    const needed = [importName(await readOrdersFile())];
+    try {
+      await expect(db.waitForSchema(0, needed)).rejects.toThrow('missing orders.csv');
+      await importOrders(urlFor(fresh.name));
+      await db.waitForSchema(0, needed);
+      expect(importName('another file')).not.toBe(needed[0]);
+    } finally {
+      await db.onApplicationShutdown();
+      await fresh.drop();
+    }
   });
 });

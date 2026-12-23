@@ -7,8 +7,8 @@ type RawRow = Record<(typeof HEADER)[number], string>;
 const STATUSES = ['placed', 'packed', 'shipped', 'delivered', 'cancelled'];
 const PAYMENTS = ['bKash', 'card', 'COD'];
 
-/** Why a person must look first. The first four make a row undecided; a possible double is only a warning beside the group. */
-export type Problem = 'blank_status' | 'bad_date' | 'negative_total' | 'changed_duplicate' | 'possible_double';
+/** Why a person must look first. The first four make a row undecided; the last two are only warnings beside the group. */
+export type Problem = 'blank_status' | 'bad_date' | 'negative_total' | 'changed_duplicate' | 'possible_double' | 'possible_reversal';
 export type Fix = 'phone' | 'date';
 export type Group = 'clean' | 'fixed' | 'rejected' | 'undecided';
 
@@ -151,6 +151,17 @@ function markPossibleDoubles(rows: OrderRow[]): void {
   for (const group of alike.values()) if (group.length > 1) for (const row of group) row.problems.push('possible_double');
 }
 
+/** A negative order with the same facts: the money for this one may already have gone back. */
+export const isReversalOf = (negative: OrderRow, order: OrderRow) =>
+  order.total_bdt > 0 && negative.total_bdt === -order.total_bdt && order.order_date !== null
+  && negative.order_date === order.order_date && negative.brand === order.brand && negative.phone === order.phone
+  && negative.item === order.item && negative.qty === order.qty;
+
+/** Blocks the positive order too, so a refund for it can't pay the customer a second time. */
+function markPossibleReversals(rows: OrderRow[]): void {
+  for (const row of rows) if (rows.some((other) => isReversalOf(other, row))) row.problems.push('possible_reversal');
+}
+
 /** Raw file text in, rows for the table and the report out. Touches no file and no database. */
 export function cleanOrders(text: string): { rows: OrderRow[]; report: Report } {
   const [header, ...records] = readCsv(text);
@@ -185,7 +196,9 @@ export function cleanOrders(text: string): { rows: OrderRow[]; report: Report } 
   }
 
   const rows = [...kept.values()].map((entry) => entry.order);
-  markPossibleDoubles(rows); // after grouping, because a possible double does not change the group
+  // After grouping, because these two warnings do not change the group.
+  markPossibleDoubles(rows);
+  markPossibleReversals(rows);
 
   const totals: Record<Group, number> = { clean: 0, fixed: 0, rejected: 0, undecided: 0 };
   for (const entry of entries) totals[entry.group] += 1;

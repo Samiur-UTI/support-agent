@@ -1,12 +1,13 @@
 import { Client } from 'pg';
 import { cleanOrders, type Group } from './clean.js';
-import { readOrdersFile } from './file.js';
+import { importName, readOrdersFile } from './file.js';
 
 export interface ImportResult { added: number; alreadyThere: number; totals: Record<Group, number> }
 
 /** Runs as the table owner, after the migrations. An order that is already stored is never touched. */
 export async function importOrders(ownerUrl: string, file?: URL): Promise<ImportResult> {
-  const { rows, report } = cleanOrders(await readOrdersFile(file));
+  const text = await readOrdersFile(file);
+  const { rows, report } = cleanOrders(text);
   const db = new Client({ connectionString: ownerUrl, connectionTimeoutMillis: 5_000 });
   try {
     await db.connect();
@@ -19,6 +20,8 @@ export async function importOrders(ownerUrl: string, file?: URL): Promise<Import
        on conflict (brand, order_id) do nothing`, // a live cancel or address change must survive the next release
       [JSON.stringify(rows)],
     );
+    // Railway shows this job as a success even when it crashed. This row is how the app knows that the orders are really there.
+    await db.query('insert into schema_migrations (name) values ($1) on conflict do nothing', [importName(text)]);
     await db.query('commit');
     const added = saved.rowCount ?? 0;
     return { added, alreadyThere: rows.length - added, totals: report.totals };

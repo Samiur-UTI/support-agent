@@ -80,8 +80,8 @@ export class Db implements OnApplicationShutdown {
   }
 
   /** The migration job and the app start together, so the app waits until its tables are there. */
-  async waitForSchema(timeoutMs = 45_000): Promise<void> {
-    const wanted = await migrationNames();
+  async waitForSchema(timeoutMs = 45_000, alsoNeeded: string[] = []): Promise<void> {
+    const wanted = [...(await migrationNames()), ...alsoNeeded];
     const deadline = Date.now() + timeoutMs;
     for (let last = ''; ; ) {
       try {
