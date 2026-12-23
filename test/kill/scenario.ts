@@ -21,6 +21,7 @@ export interface PointResult extends Totals {
 
 const APP = fileURLToPath(new URL('./app.ts', import.meta.url));
 const BRAND_KEYS = { BRAND_KEY_AURORA: 'a', BRAND_KEY_BYTEKART: 'b', BRAND_KEY_GREENLEAF: 'g' };
+const MAX_ORDERS = 600; // only a safety stop
 const START_LIMIT_MS = 60_000;
 const KILL_POINT_LIMIT_MS = 180_000;
 const SETTLE_LIMIT_MS = 300_000;
@@ -96,9 +97,8 @@ export async function runPoint(place: Place, target: number, log: (text: string)
 
   /** A shop's sender: when the app is down, it sends the same event again until it gets an answer. */
   async function sendMessages(): Promise<void> {
-    // Only one payment in five stalls, so point C needs more orders. Sending stops when there are enough kills.
-    const limit = point === 'C' ? 400 : target * 2 + 4;
-    for (let i = 1; i <= limit && killed.length < target && !done; i += 1) {
+    // New orders keep coming until there are enough kills. One kill can use up four of them, because four refunds run at once.
+    for (let i = 1; i <= MAX_ORDERS && killed.length < target && !done; i += 1) {
       const orderId = `KILL-${point}-${i}`;
       const phone = `+88017${String(i).padStart(8, '0')}`;
       await owner.query(`insert into orders (brand, order_id, phone, item, qty, total_bdt, status, payment, raw)
