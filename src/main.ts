@@ -9,6 +9,7 @@ import { MessagePickup } from './webhook/pickup.js';
 
 const config = loadConfig();
 const app = await NestFactory.create(AppModule.with(config));
+app.getHttpAdapter().getInstance().disable('x-powered-by'); // nobody needs to know which framework this is
 app.enableShutdownHooks();
 await app.get(Db).waitForSchema(45_000, [importName(await readOrdersFile())]);
 await app.get(Db).assertSafeRoles();
