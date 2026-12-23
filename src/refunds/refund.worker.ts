@@ -101,13 +101,15 @@ export class RefundWorker implements BeforeApplicationShutdown {
    */
   claim(): Promise<ClaimedRefund | undefined> {
     return this.db.asWorker(async (tx) => (await tx.query<ClaimedRefund>(`
+      with due as materialized ( -- run once, so "limit 1" really takes one
+        select brand, order_id, state from refunds
+         where state in ('ready', 'sending', 'unknown') and next_at <= now()
+         order by next_at limit 1 for update skip locked)
       update refunds r
          set lease_token = r.lease_token + 1,
              next_at = now() + $1 * interval '1 millisecond',
              uncertain = r.uncertain or due.state = 'sending'
-        from (select brand, order_id, state from refunds
-               where state in ('ready', 'sending', 'unknown') and next_at <= now()
-               order by next_at limit 1 for update skip locked) due
+        from due
        where r.brand = due.brand and r.order_id = due.order_id
       returning r.brand, r.order_id, r.phone, r.amount_bdt, r.language, r.attempts, r.uncertain, r.marker_id, r.lease_token`,
     [this.timings.leaseMs])).rows[0]);

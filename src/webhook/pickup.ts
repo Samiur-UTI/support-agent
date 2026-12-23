@@ -71,11 +71,13 @@ export class MessagePickup implements BeforeApplicationShutdown {
   /** The pickup role finds messages of every customer, but it cannot read their text. */
   claim(): Promise<HeldMessage | undefined> {
     return this.db.asPickup(async (tx) => (await tx.query<HeldMessage>(`
+      with due as materialized ( -- run once, so "limit 1" really takes one
+        select brand, event_id from messages
+         where state <> 'done' and next_at <= now()
+         order by next_at limit 1 for update skip locked)
       update messages m
          set attempts = m.attempts + 1, lease_token = m.lease_token + 1, next_at = now() + $1 * interval '1 millisecond'
-        from (select brand, event_id from messages
-               where state <> 'done' and next_at <= now()
-               order by next_at limit 1 for update skip locked) due
+        from due
        where m.brand = due.brand and m.event_id = due.event_id
       returning m.brand, m.event_id as "eventId", m.phone, m.lease_token as "leaseToken"`, [this.timings.leaseMs])).rows[0]);
   }
