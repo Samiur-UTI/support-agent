@@ -8,10 +8,24 @@ export async function migrationNames(): Promise<string[]> {
   return (await readdir(FOLDER)).filter((f) => f.endsWith('.sql')).sort();
 }
 
+/** On a fresh setup the database starts together with this job, so give it a minute to answer. */
+async function connect(url: string): Promise<Client> {
+  for (const deadline = Date.now() + 60_000; ; ) {
+    const db = new Client({ connectionString: url, connectionTimeoutMillis: 5_000 });
+    try {
+      await db.connect();
+      return db;
+    } catch (e) {
+      await db.end().catch(() => {});
+      if (Date.now() > deadline) throw e;
+      await new Promise((r) => setTimeout(r, 1_000));
+    }
+  }
+}
+
 /** Runs as the table owner, in its own short job. The app itself never gets this connection. */
 export async function migrate(ownerUrl: string, roleSecret: string): Promise<string[]> {
-  const db = new Client({ connectionString: ownerUrl });
-  await db.connect();
+  const db = await connect(ownerUrl);
   const applied: string[] = [];
   try {
     await db.query('begin');
