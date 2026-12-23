@@ -17,6 +17,7 @@ export function testConfig(over: Partial<Config> = {}, database = TEMPLATE): Con
     port: 0,
     paymentsUrl: 'http://127.0.0.1:1',
     probeKey: 'right',
+    brandKeys: { aurora: 'key-a', bytekart: 'key-b', greenleaf: 'key-g' },
     db: { host: url.hostname, port: Number(url.port), database },
     dbRoleSecret: ROLE_SECRET,
     ...over,
