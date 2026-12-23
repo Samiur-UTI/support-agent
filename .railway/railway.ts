@@ -20,15 +20,30 @@ export default defineRailway(() => {
     deploy: { sleepApplication: false },
   });
 
+  const appImage = image(`${REGISTRY}/support-agent-app@${appDigest}`);
+
+  // Same image, other command: changes the tables as the owner, then stops.
+  // It is the only service that gets the owner's password. The app waits for it.
+  const migrate = service('migrate', {
+    source: appImage,
+    start: 'node dist/migrate.main.js',
+    env: { OWNER_DATABASE_URL: db.env.DATABASE_URL, DB_ROLE_SECRET: preserve() },
+    deploy: { restartPolicyType: 'ON_FAILURE', restartPolicyMaxRetries: 3, sleepApplication: false },
+  });
+
   const app = service('app', {
-    source: image(`${REGISTRY}/support-agent-app@${appDigest}`),
+    source: appImage,
     env: {
       PORT: '3000',
       PAYMENTS_URL: `http://${mock.env.RAILWAY_PRIVATE_DOMAIN}:9000`,
-      PROBE_KEY: preserve(), // set once with the CLI, never written here
+      DB_HOST: db.env.PGHOST,
+      DB_NAME: db.env.PGDATABASE,
+      // Secrets are set once with the CLI, never written here.
+      DB_ROLE_SECRET: preserve(),
+      PROBE_KEY: preserve(),
     },
     deploy: { healthcheckPath: '/health', healthcheckTimeout: 60, sleepApplication: false },
   });
 
-  return project('support-agent', { resources: [db, mock, app] });
+  return project('support-agent', { resources: [db, mock, migrate, app] });
 });

@@ -1,13 +1,33 @@
+x-database: &database
+  DB_ROLE_SECRET: ${DB_ROLE_SECRET:-local-role-secret}
+
 services:
   app:
     build: .
+    image: support-agent-app:local
     init: true
     environment:
+      <<: *database
       PORT: 3000
       PAYMENTS_URL: http://mock:9000
       PROBE_KEY: ${PROBE_KEY:-local-probe-key}
+      DB_HOST: db
+      DB_NAME: postgres
     ports: ["3000:3000"]
-    depends_on: [mock]
+    depends_on:
+      mock: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
+
+  # Changes the tables as the owner, then stops. The app never gets the owner's password.
+  migrate:
+    image: support-agent-app:local # built by the app service
+    pull_policy: never
+    command: ["node", "dist/migrate.main.js"]
+    environment:
+      <<: *database
+      OWNER_DATABASE_URL: postgres://postgres:local@db:5432/postgres
+    depends_on:
+      db: { condition: service_healthy }
 
   # No ports: only the app can reach the payment provider.
   mock:
@@ -15,3 +35,18 @@ services:
       context: .
       dockerfile: mock/Dockerfile
     init: true
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: local
+    ports: ["127.0.0.1:5455:5432"] # this computer only, for the tests
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
