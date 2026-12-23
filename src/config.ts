@@ -2,6 +2,8 @@ export interface Config {
   port: number;
   paymentsUrl: string;
   probeKey: string;
+  db: { host: string; port: number; database: string };
+  dbRoleSecret: string;
 }
 
 export const CONFIG = Symbol('CONFIG');
@@ -18,5 +20,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.PORT ?? 3000),
     paymentsUrl: required(env, 'PAYMENTS_URL').replace(/\/+$/, ''),
     probeKey: required(env, 'PROBE_KEY'),
+    db: { host: required(env, 'DB_HOST'), port: Number(env.DB_PORT ?? 5432), database: required(env, 'DB_NAME') },
+    dbRoleSecret: required(env, 'DB_ROLE_SECRET'),
   };
 }

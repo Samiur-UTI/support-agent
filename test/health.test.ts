@@ -5,6 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { testConfig } from './support/config.js';
 import { PaymentsClient } from '../src/payments/payments.client.js';
 
 const row = (tenant: string, order_id: string) => ({ tenant, order_id, amount_bdt: 1, refund_id: 'r' });
@@ -34,7 +35,7 @@ beforeEach(async () => {
   await new Promise<void>((r) => provider.listen(0, '127.0.0.1', r));
   const paymentsUrl = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
   const module = await Test.createTestingModule({
-    imports: [AppModule.with({ port: 0, paymentsUrl, probeKey: 'right' })],
+    imports: [AppModule.with(testConfig({ paymentsUrl }))],
   }).compile();
   app = module.createNestApplication();
   await app.listen(0, '127.0.0.1');
