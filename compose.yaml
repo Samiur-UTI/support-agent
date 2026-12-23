@@ -11,6 +11,9 @@ services:
       PORT: 3000
       PAYMENTS_URL: http://mock:9000
       PROBE_KEY: ${PROBE_KEY:-local-probe-key}
+      BRAND_KEY_AURORA: ${BRAND_KEY_AURORA:-local-aurora-key}
+      BRAND_KEY_BYTEKART: ${BRAND_KEY_BYTEKART:-local-bytekart-key}
+      BRAND_KEY_GREENLEAF: ${BRAND_KEY_GREENLEAF:-local-greenleaf-key}
       DB_HOST: db
       DB_NAME: postgres
     ports: ["3000:3000"]

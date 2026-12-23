@@ -55,6 +55,9 @@ export default defineRailway(() => {
       // Secrets are set once with the CLI, never written here.
       DB_ROLE_SECRET: preserve(),
       PROBE_KEY: preserve(),
+      BRAND_KEY_AURORA: preserve(),
+      BRAND_KEY_BYTEKART: preserve(),
+      BRAND_KEY_GREENLEAF: preserve(),
     },
     deploy: { healthcheckPath: '/health', healthcheckTimeout: 60, sleepApplication: false },
   });
