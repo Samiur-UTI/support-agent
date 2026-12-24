@@ -27,7 +27,7 @@ export async function tellCustomer(tx: PoolClient, refund: RefundFacts): Promise
 
 export interface AuditEntry {
   brand: string;
-  phone: string;
+  phone?: string; // empty when it is not about one customer, such as a new policy
   orderId?: string;
   eventId?: string;
   actorType: 'model' | 'code' | 'staff' | 'worker';

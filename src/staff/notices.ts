@@ -1,5 +1,6 @@
 import type { ActionResult } from '../refunds/refund.actions.js';
 import type { RefundState } from '../refunds/refund.records.js';
+import { type AddResult, MAX_CHANGES } from './policy-admin.js';
 
 /** One sentence at the top of the list after a click. */
 export interface Notice { good: boolean; text: string }
@@ -69,8 +70,40 @@ export function taskNotice(result: TaskResult): Notice {
 
 export const TOO_LONG: Notice = { good: false, text: `Nothing changed. Keep the text under ${MAX_TEXT} characters.` };
 
+export function policyNotice(result: AddResult): Notice {
+  if (result.ok) {
+    const { version, startsAt, inPast, later } = result;
+    const text = [`Version ${version} is saved and starts on ${when(startsAt)}.`];
+    if (later.length) {
+      text.push(`Warning: later versions do not get this change: ${later.map((l) => `version ${l.version} from ${when(l.starts_at)}`).join('; ')}.`);
+    }
+    if (inPast) text.push('The start is in the past. Messages that are already answered keep the version they used.');
+    return { good: true, text: text.join(' ') };
+  }
+  const nothing = (text: string): Notice => ({ good: false, text: `Nothing was saved. ${text}` });
+  switch (result.why) {
+    case 'bad_date': return nothing('Choose a real date, such as 2026-12-31.');
+    case 'too_long': return nothing(`Keep the changes under ${MAX_CHANGES} characters.`);
+    case 'not_json': return nothing('The changes are not valid JSON. Write them like this: {"return_days": 14}');
+    case 'bad_settings': {
+      const more = result.problems.length - MAX_PROBLEMS;
+      return nothing(`${result.problems.slice(0, MAX_PROBLEMS).join('. ')}${more > 0 ? `. And ${more} more` : ''}.`);
+    }
+    case 'same_start': return nothing(`Version ${result.version} already starts on that day. Choose another day.`);
+  }
+}
+const MAX_PROBLEMS = 5;
+
+/** A browser drops a cookie above about 4,000 characters, and then the person would see no answer at all. */
+const MAX_COOKIE = 3_500;
+
 // The notice travels in a short-lived cookie. In the web address, anybody could send staff a link that says "approved".
-export const packNotice = (notice: Notice) => Buffer.from(JSON.stringify(notice)).toString('base64url');
+export function packNotice({ good, text }: Notice): string {
+  const pack = (t: string) => Buffer.from(JSON.stringify({ good, text: t })).toString('base64url');
+  let packed = pack(text);
+  for (let keep = Math.min(text.length, MAX_COOKIE); packed.length > MAX_COOKIE; keep -= 100) packed = pack(`${text.slice(0, keep)}…`);
+  return packed;
+}
 
 export function unpackNotice(cookie: string | undefined): Notice | null {
   if (!cookie) return null;

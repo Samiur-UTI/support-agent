@@ -1,6 +1,8 @@
 import { html, type SafeHtml } from './html.js';
 import type { Staff } from './login.js';
 import { MAX_TEXT, type Notice, type RefundAction, STATE_WORDS, when } from './notices.js';
+import { SETTING_NAMES } from '../policy/settings.js';
+import { MAX_CHANGES, type PolicyRow } from './policy-admin.js';
 import type { OrderFacts, OutboxRow, RefundRow, TaskRow } from './staff.data.js';
 import type { TestCustomer } from './test-customers.js';
 
@@ -28,7 +30,7 @@ function page(title: string, body: SafeHtml, staff?: Staff): SafeHtml {
 <body>
 ${staff && html`<header>
 <strong>${BRAND_NAMES[staff.brand] ?? staff.brand}</strong>
-<nav><a href="/staff">To do</a> <a href="/staff/outbox">Messages sent</a> <a href="/staff/test-customers">Test customers</a></nav>
+<nav><a href="/staff">To do</a> <a href="/staff/outbox">Messages sent</a> <a href="/staff/policies">Policies</a> <a href="/staff/test-customers">Test customers</a></nav>
 <form method="post" action="/staff/logout">${csrf(staff)}<span>${staff.username}</span> <button>Log out</button></form>
 </header>`}
 <main>
@@ -160,4 +162,34 @@ ${customers.map((c) => html`<article class="card">
 <ul>${c.orders.map((o) => html`<li>${o.order_id}: ${o.item}, ${money(o.total_bdt)}, ${o.payment === 'COD' ? 'cash on delivery' : `paid by ${o.payment}`}</li>`)}</ul>
 <p>Made by ${c.actor} on ${when(c.at)}</p>
 </article>`)}`, staff);
+}
+
+export function policiesPage(staff: Staff, versions: PolicyRow[], news: Notice | null): SafeHtml {
+  return page('Policies', html`
+${notice(news)}
+<form method="post" action="/staff/policies" class="card">
+${csrf(staff)}
+<h2>Add a version</h2>
+<label for="starts_on">First day (from 00:00, Bangladesh time)</label>
+<input id="starts_on" name="starts_on" type="date" required>
+<label for="changes">Only the settings that change, as JSON</label>
+<textarea id="changes" name="changes" maxlength="${MAX_CHANGES}" placeholder="${EXAMPLE}" spellcheck="false" aria-describedby="changes-help" required></textarea>
+<p id="changes-help">Example: <code>${EXAMPLE}</code>. All other settings stay as they are on that day. Write null to remove a rule: then a person decides.</p>
+<button class="main">Add version</button>
+</form>
+${versions.length ? versions.map(policyCard) : html`<p>No version yet, so a person decides everything.</p>`}`, staff);
+}
+
+const EXAMPLE = '{"return_days": 14, "return_days_sale": null}';
+
+function policyCard(p: PolicyRow): SafeHtml {
+  // Values are shown as JSON, so they can be copied into the form.
+  return html`<article class="card">
+<h3>Version ${p.version}, from ${when(p.starts_at)}</h3>
+${p.in_force && html`<p class="good">In force now</p>`}
+<p class="state">Added by ${p.created_by} on ${when(p.created_at)}</p>
+<dl class="wide">${SETTING_NAMES.map((name) => html`
+<div><dt>${name}</dt><dd>${p.settings[name] === null ? 'silent: a person decides' : JSON.stringify(p.settings[name])}</dd></div>`)}
+</dl>
+</article>`;
 }

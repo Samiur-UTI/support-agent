@@ -6,8 +6,9 @@ import {
   cookieOptions, field, NOTICE_COOKIE, readCookie, sendPage, SESSION_COOKIE, type StaffRequest, type StaffResponse,
 } from './http.js';
 import { type Staff, StaffLogin } from './login.js';
-import { MAX_TEXT, type Notice, packNotice, type RefundAction, refundNotice, taskNotice, TOO_LONG, unpackNotice } from './notices.js';
-import { listPage, outboxPage, testCustomersPage } from './pages.js';
+import { MAX_TEXT, type Notice, packNotice, policyNotice, type RefundAction, refundNotice, taskNotice, TOO_LONG, unpackNotice } from './notices.js';
+import { listPage, outboxPage, policiesPage, testCustomersPage } from './pages.js';
+import { PolicyAdmin } from './policy-admin.js';
 import { StaffData } from './staff.data.js';
 import { TestCustomers } from './test-customers.js';
 
@@ -24,6 +25,7 @@ export class StaffController {
     @Inject(StaffData) private readonly data: StaffData,
     @Inject(RefundActions) private readonly refunds: RefundActions,
     @Inject(TestCustomers) private readonly testCustomers: TestCustomers,
+    @Inject(PolicyAdmin) private readonly policies: PolicyAdmin,
     @Inject(CONFIG) private readonly config: Config,
   ) {}
 
@@ -31,8 +33,7 @@ export class StaffController {
   async list(@Req() req: StaffRequest, @Res() res: StaffResponse) {
     const staff = req.staff!;
     const [refunds, tasks] = await Promise.all([this.data.refunds(staff.brand), this.data.openTasks(staff.brand)]);
-    res.clearCookie(NOTICE_COOKIE, this.cookies()); // shown once
-    sendPage(res, listPage(staff, refunds, tasks, unpackNotice(readCookie(req, NOTICE_COOKIE))));
+    sendPage(res, listPage(staff, refunds, tasks, this.takeNotice(req, res)));
   }
 
   @Post('refunds/:orderId/approve')
@@ -77,6 +78,18 @@ export class StaffController {
     res.redirect(303, '/staff/test-customers');
   }
 
+  @Get('policies')
+  async showPolicies(@Req() req: StaffRequest, @Res() res: StaffResponse) {
+    const versions = await this.policies.list(req.staff!.brand);
+    sendPage(res, policiesPage(req.staff!, versions, this.takeNotice(req, res)));
+  }
+
+  @Post('policies')
+  async addPolicy(@Req() req: StaffRequest, @Res() res: StaffResponse) {
+    const { brand, username } = req.staff!;
+    this.goTo(res, '/staff/policies', policyNotice(await this.policies.add(brand, username, field(req, 'starts_on'), field(req, 'changes'))));
+  }
+
   @Post('logout')
   async logOut(@Req() req: StaffRequest, @Res() res: StaffResponse) {
     await this.login.logOut(readCookie(req, SESSION_COOKIE)!);
@@ -99,9 +112,19 @@ export class StaffController {
     this.backToList(res, refundNotice(action, orderId, await change(req.staff!, orderId, text)));
   }
 
-  /** Every change ends with a redirect, so reloading the page can't send the form again. */
   private backToList(res: StaffResponse, notice: Notice): void {
+    this.goTo(res, '/staff', notice);
+  }
+
+  /** Every change ends with a redirect, so reloading the page can't send the form again. */
+  private goTo(res: StaffResponse, page: '/staff' | '/staff/policies', notice: Notice): void {
     res.cookie(NOTICE_COOKIE, packNotice(notice), { ...this.cookies(), maxAge: 60_000 });
-    res.redirect(303, '/staff');
+    res.redirect(303, page);
+  }
+
+  /** Shown once: reading it also removes it. */
+  private takeNotice(req: StaffRequest, res: StaffResponse): Notice | null {
+    res.clearCookie(NOTICE_COOKIE, this.cookies());
+    return unpackNotice(readCookie(req, NOTICE_COOKIE));
   }
 }

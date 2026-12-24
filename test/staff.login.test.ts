@@ -11,10 +11,10 @@ beforeEach(async () => { await s.reset(); visitor = new Browser(s.url); });
 const account = async (username = 'nadia') => (await s.owner.query('select * from staff_accounts where username = $1', [username])).rows[0];
 const sessions = async () => (await s.owner.query('select * from staff_sessions')).rows;
 
-const PAGES = ['/staff', '/staff/outbox', '/staff/test-customers'];
+const PAGES = ['/staff', '/staff/outbox', '/staff/policies', '/staff/test-customers'];
 const CHANGES = [
   '/staff/refunds/ORD-1/approve', '/staff/refunds/ORD-1/reject', '/staff/refunds/ORD-1/try-again', '/staff/refunds/ORD-1/settle',
-  '/staff/tasks/7b0f3a52-0000-4000-8000-000000000000/done', '/staff/test-customers', '/staff/logout',
+  '/staff/tasks/7b0f3a52-0000-4000-8000-000000000000/done', '/staff/policies', '/staff/test-customers', '/staff/logout',
 ];
 
 describe('logging in', () => {

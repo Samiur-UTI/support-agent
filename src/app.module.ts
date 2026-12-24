@@ -8,6 +8,7 @@ import { RefundWorker } from './refunds/refund.worker.js';
 import { staffHeaders } from './staff/http.js';
 import { LoginController } from './staff/login.controller.js';
 import { StaffLogin } from './staff/login.js';
+import { PolicyAdmin } from './staff/policy-admin.js';
 import { StaffController } from './staff/staff.controller.js';
 import { StaffData } from './staff/staff.data.js';
 import { TestCustomers } from './staff/test-customers.js';
@@ -24,7 +25,7 @@ export class AppModule implements NestModule {
       controllers: [HealthController, WebhookController, LoginController, StaffController],
       providers: [
         { provide: CONFIG, useValue: config }, Db, PaymentsClient, MessagesStore, RefundWorker, RefundActions, MessageProcessor, MessagePickup,
-        StaffLogin, StaffData, TestCustomers,
+        StaffLogin, StaffData, TestCustomers, PolicyAdmin,
       ],
     };
   }
