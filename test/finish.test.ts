@@ -31,7 +31,7 @@ const DECISION: Decision = {
   reply: 'We saved your request.', actions: [{ type: 'refund_request' }], policyVersion: 2,
   audit: { actorType: 'code', actor: 'rules', action: 'refund_requested', inputs: { why: 'damaged' } },
   refund: { orderId: 'ORD-1', state: 'awaiting_approval', needsPerson: true, reason: 'damaged', language: 'banglish' },
-  task: { kind: 'photo', orderId: 'ORD-1', note: 'Ask for a photo' },
+  tasks: [{ kind: 'photo', orderId: 'ORD-1', note: 'Ask for a photo' }],
 };
 
 describe('finishing a message', () => {
@@ -149,7 +149,7 @@ expect(read.mock.calls).toEqual([[{
 });
 
 describe('changing an order', () => {
-  const act = (change: Partial<Decision>): Decision => ({ ...DECISION, refund: undefined, task: undefined, ...change });
+  const act = (change: Partial<Decision>): Decision => ({ ...DECISION, refund: undefined, tasks: undefined, ...change });
   const cancel = { orderId: 'ORD-1', seenStatus: 'placed' };
 
   test('the cancel, its refund, the reply and the audit are saved together', async () => {

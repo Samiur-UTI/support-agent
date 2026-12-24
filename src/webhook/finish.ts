@@ -35,7 +35,7 @@ export interface Decision {
     /** The language of the later "your refund is confirmed". */
     language: Language;
   };
-  task?: { kind: string; orderId?: string; note: string };
+  tasks?: { kind: string; orderId?: string; note: string }[];
 }
 
 /**
@@ -65,16 +65,16 @@ export async function finishMessage(tx: PoolClient, message: HeldMessage, decisi
   }
 
   const refundOpened = decision.refund ? await openRefund(tx, message, decision.policyVersion, decision.refund) : undefined;
-  if (decision.task) {
+  for (const task of decision.tasks ?? []) {
     // "Do nothing" when the same task is already open.
     await tx.query(
       `insert into tasks (brand, phone, kind, order_id, event_id, note) values ($1, $2, $3, $4, $5, $6) on conflict do nothing`,
-      [message.brand, message.phone, decision.task.kind, decision.task.orderId, message.eventId, decision.task.note]);
+      [message.brand, message.phone, task.kind, task.orderId, message.eventId, task.note]);
   }
   await writeAudit(tx, {
     ...decision.audit,
     brand: message.brand, phone: message.phone, eventId: message.eventId,
-    orderId: (decision.refund ?? decision.cancel ?? decision.addressChange ?? decision.pauseRefund ?? decision.task)?.orderId,
+    orderId: (decision.refund ?? decision.cancel ?? decision.addressChange ?? decision.pauseRefund ?? decision.tasks?.find((t) => t.orderId))?.orderId,
     policyVersion: decision.policyVersion ?? undefined,
     inputs: { ...decision.audit.inputs, ...(refundOpened === undefined ? {} : { refund_opened: refundOpened }) },
   });

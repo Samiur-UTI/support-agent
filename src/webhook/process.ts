@@ -133,6 +133,6 @@ function giveToPerson(message: CustomerMessage, attempts: number): Decision {
     actions: [{ type: 'handover' }],
     policyVersion: null,
     audit: { actorType: 'code', actor: 'pickup', action: 'gave_up', inputs: { attempts } },
-    task: { kind: 'unanswered', note: 'The system could not answer this message. Please reply to the customer.' },
+    tasks: [{ kind: 'unanswered', note: 'The system could not answer this message. Please reply to the customer.' }],
   };
 }
