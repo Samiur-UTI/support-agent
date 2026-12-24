@@ -1,7 +1,7 @@
 import { type PolicySettings, SILENT, type Stage } from '../policy/settings.js';
 import type { Decision } from '../webhook/finish.js';
 import { type Form, orderIdsIn, type Wish } from '../webhook/form.js';
-import type { Order, OrderStatus, Situation } from './situation.js';
+import type { Order, OrderStatus, OtherMessage, Situation } from './situation.js';
 
 /** Above this amount a person approves. The same limit counts for everything a customer gets back in one day. */
 export const AUTO_REFUND_LIMIT_BDT = 2_000;
@@ -9,6 +9,11 @@ export const AUTO_REFUND_LIMIT_BDT = 2_000;
 /** One sentence of the reply: which approved text, and the facts that go into it. */
 export interface Line { key: string; facts: Record<string, string | number> }
 export interface Task { kind: string; orderId?: string; note: string }
+
+/** The decision needs a newer message that nobody has read yet. Read it, then decide again. */
+export class UnreadMessages extends Error {
+  constructor(readonly eventIds: string[]) { super('A newer message has not been read yet'); }
+}
 
 /** What to do and what to say. The wording comes later. */
 export interface Outcome extends Pick<Decision, 'cancel' | 'addressChange' | 'pauseRefund' | 'refund'> {
@@ -19,7 +24,7 @@ export interface Outcome extends Pick<Decision, 'cancel' | 'addressChange' | 'pa
 }
 
 /** Everything the small functions below need. They add to `out`, and never read a clock or a database. */
-interface Case { s: Situation; form: Form; policy: PolicySettings; out: Outcome }
+interface Case { s: Situation; form: Form; policy: PolicySettings; out: Outcome; readMore: boolean }
 
 const CHANGES: Wish[] = ['cancel', 'keep_order', 'address_change', 'return', 'refund'];
 const STAGES: OrderStatus[] = ['placed', 'packed', 'shipped', 'delivered'];
@@ -27,12 +32,15 @@ const isBefore = (status: OrderStatus, stage: Stage) => STAGES.indexOf(status) <
 const isOpen = (o: Order) => o.status !== 'delivered' && o.status !== 'cancelled'; // an unknown status may still be open
 const isCash = (o: Order) => o.payment === 'COD';
 
-/** The whole decision. The same situation and form always give the same outcome. */
-export function decide(s: Situation, read: Form): Outcome {
+/**
+ * The whole decision. The same situation and form always give the same outcome.
+ * With `readMore` it can throw UnreadMessages. Without it, an unread newer message sends a change to a person.
+ */
+export function decide(s: Situation, read: Form, readMore = false): Outcome {
   // The customer's own words win. If the model missed "ORD-9999", we must not cancel their only open order instead.
   const ids = orderIdsIn(s.message.text);
   const form = ids.length === 1 ? { ...read, order_id: ids[0]! } : read;
-  const c: Case = { s, form, policy: s.policy?.settings ?? SILENT, out: { lines: [], actions: [], tasks: [] } };
+  const c: Case = { s, form, readMore, policy: s.policy?.settings ?? SILENT, out: { lines: [], actions: [], tasks: [] } };
   const wants = (wish: Wish) => form.actions.includes(wish);
 
   // Whatever else such a message asks for, nothing changes.
@@ -64,13 +72,60 @@ function withoutOverlap(form: Form): Wish[] {
 
 const WISH: Record<Wish, (c: Case) => unknown> = {
   status, question,
-  cancel: (c) => forOneOrder(c, isOpen, cancel),
+  cancel: (c) => forOneOrder(c, 'cancel', isOpen, cancel),
   keep_order: keepOrder,
-  address_change: (c) => forOneOrder(c, isOpen, changeAddress),
-  return: (c) => forOneOrder(c, (o) => o.status === 'delivered' || !o.status, returnItem),
-  refund: (c) => forOneOrder(c, () => true, refund),
+  address_change: (c) => forOneOrder(c, 'address_change', isOpen, changeAddress),
+  return: (c) => forOneOrder(c, 'return', (o) => o.status === 'delivered' || !o.status, returnItem),
+  refund: (c) => forOneOrder(c, 'refund', () => true, refund),
   human: handOver,
 };
+
+// ---------- message order ----------
+
+/** For each change: the newer wishes that it would undo. A newer question, or a newer wish for the same thing, is no conflict. */
+const UNDOES: Partial<Record<Wish, Wish[]>> = {
+  cancel: ['keep_order', 'address_change'],
+  keep_order: ['cancel'],
+  address_change: ['cancel', 'address_change'],
+  return: ['keep_order'],
+  refund: ['keep_order'],
+};
+
+/**
+ * The newest wish wins. True means this change must not happen, and the customer has been told why.
+ * `order` is null when we don't know yet which order this message is about.
+ */
+function isBlocked(c: Case, wish: Wish, order: Order | null): boolean {
+  const conflicts = c.s.others.filter((m) => m.certain && undoes(wish, m) && isAbout(c, m, order));
+  if (conflicts.some((m) => m.relation === 'newer')) {
+    say(c, 'newer_message_counts');
+    return true;
+  }
+  // "Don't cancel" may go on: it only pauses a refund, and a person looks at it anyway.
+  if (wish === 'keep_order') return false;
+
+  const unread = c.s.others.filter((m) => m.canRead).map((m) => m.eventId);
+  if (unread.length && c.readMore) throw new UnreadMessages(unread);
+  if (!conflicts.length && c.s.others.every((m) => m.certain)) return false;
+  toPerson(c, 'unclear_order', order, conflicts.length
+    ? 'Two messages of this customer want different things, and it is unclear which one is newer. Nothing was changed.'
+    : 'The customer sent a newer message that the system could not read well. Nothing was changed.');
+  return true;
+}
+
+function undoes(wish: Wish, { form }: OtherMessage): boolean {
+  if (!form || form.asks_about_someone_else || form.tries_to_change_rules) return false; // such a message changes nothing itself
+  return withoutOverlap(form).some((w) => UNDOES[wish]?.includes(w));
+}
+
+/** A message that names no order could mean any of them. */
+function isAbout(c: Case, { form, orderIds }: OtherMessage, order: Order | null): boolean {
+  const ids = orderIds.length ? orderIds : form!.order_id ? [form!.order_id] : [];
+  if (ids.length) return order !== null && ids.includes(order.order_id);
+  // The shop's list has this item, but maybe the customer has no such order. Then it could still mean any of them.
+  const items = c.s.orders.filter((o) => o.item === form!.product);
+  return !items.length || (order !== null && items.includes(order));
+}
 
 // ---------- answers ----------
 
@@ -157,9 +212,10 @@ function keepOrder(c: Case): void {
   const cancelled = c.s.orders.filter((o) => (id ? o.order_id === id && o.status === 'cancelled' : o.cancelled_by_message));
   if (id && !c.s.orders.some((o) => o.order_id === id)) return void say(c, 'no_such_order');
   if (!cancelled.length) return void say(c, 'nothing_cancelled');
-  if (cancelled.length > 1) return askWhichOrder(c, cancelled);
+  if (cancelled.length > 1) return isBlocked(c, 'keep_order', null) ? undefined : askWhichOrder(c, cancelled);
 
   const o = cancelled[0]!;
+  if (isBlocked(c, 'keep_order', o)) return;
   const canPause = o.refund && !o.refund.uncertain && (o.refund.state === 'ready' || o.refund.state === 'awaiting_approval');
   const sent = o.refund && (o.refund.uncertain || ['sending', 'unknown', 'confirmed'].includes(o.refund.state));
   if (canPause) {
@@ -240,14 +296,15 @@ function handOver(c: Case): Outcome {
 }
 
 /** Finds the one order a change is about. When that is not clear, it asks and changes nothing. */
-function forOneOrder(c: Case, fits: (o: Order) => boolean, change: (c: Case, o: Order) => void): void {
+function forOneOrder(c: Case, wish: Wish, fits: (o: Order) => boolean, change: (c: Case, o: Order) => void): void {
   const { s: { orders }, form } = c;
   const named = form.order_id ? orders.filter((o) => o.order_id === form.order_id)
     : form.product ? orders.filter((o) => o.item === form.product) : orders;
   if (!named.length) return void say(c, 'no_such_order');
-  if (named.length === 1) return change(c, named[0]!);
   const fitting = named.filter(fits);
-  if (fitting.length === 1) return change(c, fitting[0]!);
+  const order = named.length === 1 ? named[0]! : fitting.length === 1 ? fitting[0]! : null;
+  if (isBlocked(c, wish, order)) return;
+  if (order) return change(c, order);
   askWhichOrder(c, fitting.length ? fitting : named);
 }
 

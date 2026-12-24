@@ -2,7 +2,8 @@ import type { PoolClient } from 'pg';
 import { policyAt } from '../policy/policies.js';
 import type { PolicyVersion } from '../policy/settings.js';
 import type { RefundState } from '../refunds/refund.records.js';
-import type { SavedCustomerMessage } from '../webhook/process.js';
+import { type Form, orderIdsIn } from '../webhook/form.js';
+import { RULES_MODE, type SavedCustomerMessage } from '../webhook/process.js';
 
 export type OrderStatus = 'placed' | 'packed' | 'shipped' | 'delivered' | 'cancelled';
 
@@ -20,6 +21,20 @@ export interface Order {
   cancelled_by_message: boolean;
 }
 
+/** Another message of the same customer that is not surely older than this one. */
+export interface OtherMessage {
+  eventId: string;
+  /** "unclear": seq and sent_at contradict each other. */
+  relation: 'newer' | 'unclear';
+  /** null: nobody has read it. */
+  form: Form | null;
+  /** False when only our word rules read it, or when it was finished without being read. */
+  certain: boolean;
+  /** Still waiting, so it can be read now. */
+  canRead: boolean;
+  orderIds: string[];
+}
+
 /** Everything a decision may depend on. All of it belongs to one customer of one brand. */
 export interface Situation {
   message: Pick<SavedCustomerMessage, 'text' | 'sentAt' | 'receivedAt'>;
@@ -28,6 +43,7 @@ export interface Situation {
   orders: Order[];
   /** What went back to this customer today without a person, by our clock in Dhaka. */
   autoRefundedToday: number;
+  others: OtherMessage[];
 }
 
 /** Run it as the customer, after lockCustomer. Row-level security hides every other customer's rows. */
@@ -46,5 +62,33 @@ export async function loadSituation(tx: PoolClient, m: SavedCustomerMessage): Pr
     select coalesce(sum(amount_bdt), 0)::int as total from refunds
      where brand = $1 and phone = $2 and not needs_person
        and created_at >= date_trunc('day', now() at time zone 'Asia/Dhaka') at time zone 'Asia/Dhaka'`, [m.brand, m.phone]);
-  return { message: m, policy, orders, autoRefundedToday: today!.total };
+  return { message: m, policy, orders, autoRefundedToday: today!.total, others: await loadOthers(tx, m) };
+}
+
+interface OtherRow { event_id: string; seq: string; sent_at: Date; received_at: Date; text: string; form: Form | null; model: string | null; state: string }
+
+async function loadOthers(tx: PoolClient, m: SavedCustomerMessage): Promise<OtherMessage[]> {
+  const { rows } = await tx.query<OtherRow>(`
+    select event_id, seq, sent_at, received_at, text, form, model, state from messages
+     where brand = $1 and phone = $2 and event_id <> $3 and (seq >= $4 or sent_at >= $5)`, [m.brand, m.phone, m.eventId, m.seq, m.sentAt]);
+  return rows.flatMap((row) => {
+    const relation = compare({ seq: Number(row.seq), sentAt: row.sent_at, receivedAt: row.received_at }, m);
+    return relation === 'older' ? [] : [{
+      eventId: row.event_id, relation, form: row.form,
+      certain: row.form !== null && row.model !== RULES_MODE,
+      canRead: row.form === null && row.state === 'received',
+      orderIds: orderIdsIn(row.text),
+    }];
+  });
+}
+
+type Moment = Pick<SavedCustomerMessage, 'seq' | 'sentAt' | 'receivedAt'>;
+
+/** Is `a` newer than `b`? seq is the order the customer sent them. Many senders repeat it, and then the clocks decide. */
+export function compare(a: Moment, b: Moment): 'newer' | 'older' | 'unclear' {
+  const seq = Math.sign(a.seq - b.seq);
+  const sent = Math.sign(a.sentAt.getTime() - b.sentAt.getTime());
+  if (seq && sent && seq !== sent) return 'unclear'; // for example, a sender that starts again at 1
+  const order = seq || sent || Math.sign(a.receivedAt.getTime() - b.receivedAt.getTime());
+  return order > 0 ? 'newer' : order < 0 ? 'older' : 'unclear';
 }

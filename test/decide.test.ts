@@ -6,6 +6,7 @@ import { importOrders } from '../src/orders/import.js';
 import { type PolicySettings, SILENT } from '../src/policy/settings.js';
 import type { Form, Wish } from '../src/webhook/form.js';
 import { orderIdsIn } from '../src/webhook/form.js';
+import type { OtherMessage } from '../src/decide/situation.js';
 import { testConfig, urlFor } from './support/config.js';
 import { freshDatabase } from './support/database.js';
 
@@ -31,11 +32,11 @@ const order = (over: Partial<Order> = {}): Order => ({
 const delivered = (over: Partial<Order> = {}) => order({ status: 'delivered', ...over });
 const refundIn = (state: NonNullable<Order['refund']>['state'], uncertain = false) => ({ refund: { state, uncertain } });
 
-const run = (settings: Partial<PolicySettings> | null, orders: Order[], f: Form, over: { text?: string; sentAt?: Date; receivedAt?: Date; today?: number } = {}): Outcome => {
+const run = (settings: Partial<PolicySettings> | null, orders: Order[], f: Form, over: { text?: string; sentAt?: Date; receivedAt?: Date; today?: number; others?: OtherMessage[] } = {}): Outcome => {
   const s: Situation = {
     message: { text: over.text ?? 'please', sentAt: over.sentAt ?? TODAY, receivedAt: over.receivedAt ?? TODAY },
     policy: settings && { brand: 'x', version: 1, starts_at: new Date(0), settings: { ...SILENT, ...settings } },
-    orders, autoRefundedToday: over.today ?? 0,
+    orders, autoRefundedToday: over.today ?? 0, others: over.others ?? [],
   };
   return decide(s, f);
 };
