@@ -16,7 +16,7 @@ export class ShopDecider implements Decider {
   async decide(tx: PoolClient, message: SavedCustomerMessage, reading: Reading, readMore: boolean): Promise<Decision> {
     const form = reading.form as unknown as Form; // checked before it was saved
     const situation = await loadSituation(tx, message);
-    const outcome = decide(situation, form, readMore);
+    const outcome = decide(situation, form, { readMore, rulesMode: reading.model === RULES_MODE });
     const policyVersion = situation.policy?.version ?? null;
     const reply = await this.write(tx, { lines: outcome.lines, language: form.language, message, policyVersion });
     return toDecision(outcome, situation, reading, reply, policyVersion);

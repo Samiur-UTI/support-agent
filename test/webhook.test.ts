@@ -62,6 +62,8 @@ describe('the brand key', () => {
     expect(() => loadConfig(env)).toThrow('BRAND_KEY_GREENLEAF');
     expect(() => loadConfig({ ...env, BRAND_KEY_GREENLEAF: 'a' })).toThrow('same BRAND_KEY');
     expect(loadConfig({ ...env, BRAND_KEY_GREENLEAF: 'g' }).release).toBe('local');
+    expect(loadConfig({ ...env, BRAND_KEY_GREENLEAF: 'g', CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '' }).cloudflare).toBeNull();
+    expect(() => loadConfig({ ...env, BRAND_KEY_GREENLEAF: 'g', CLOUDFLARE_API_TOKEN: 'half' })).toThrow('both');
     expect(loadConfig({ ...env, BRAND_KEY_GREENLEAF: 'g' }).brandKeys).toEqual({ aurora: 'a', bytekart: 'b', greenleaf: 'g' });
   });
 });

@@ -26,17 +26,21 @@ export interface Outcome extends Pick<Decision, 'cancel' | 'addressChange' | 'pa
 /** Everything the small functions below need. They add to `out`, and never read a clock or a database. */
 interface Case { s: Situation; form: Form; policy: PolicySettings; out: Outcome; readMore: boolean }
 
+export interface HowToDecide {
+  /** It may throw UnreadMessages. Otherwise an unread newer message sends a change to a person. */
+  readMore?: boolean;
+  /** No model read this message, only our word rules. They may answer questions, never change anything. */
+  rulesMode?: boolean;
+}
+
 const CHANGES: Wish[] = ['cancel', 'keep_order', 'address_change', 'return', 'refund'];
 const STAGES: OrderStatus[] = ['placed', 'packed', 'shipped', 'delivered'];
 const isBefore = (status: OrderStatus, stage: Stage) => STAGES.indexOf(status) < STAGES.indexOf(stage);
 const isOpen = (o: Order) => o.status !== 'delivered' && o.status !== 'cancelled'; // an unknown status may still be open
 const isCash = (o: Order) => o.payment === 'COD';
 
-/**
- * The whole decision. The same situation and form always give the same outcome.
- * With `readMore` it can throw UnreadMessages. Without it, an unread newer message sends a change to a person.
- */
-export function decide(s: Situation, read: Form, readMore = false): Outcome {
+/** The whole decision. The same situation and form always give the same outcome. */
+export function decide(s: Situation, read: Form, { readMore = false, rulesMode = false }: HowToDecide = {}): Outcome {
   // The customer's own words win. If the model missed "ORD-9999", we must not cancel their only open order instead.
   const ids = orderIdsIn(s.message.text);
   const form = ids.length === 1 ? { ...read, order_id: ids[0]! } : read;
@@ -51,9 +55,13 @@ export function decide(s: Situation, read: Form, readMore = false): Outcome {
   }
   if (wants('human')) return handOver(c);
 
-  const wishes = withoutOverlap(form);
-  if (!wishes.length) say(c, 'anything_else');
+  const wishes = wishesOf(form);
   const changes = wishes.filter((w) => CHANGES.includes(w));
+  if (rulesMode && (!wishes.length || changes.length)) {
+    toPerson(c, 'read_message', null, 'The AI model did not read this message. Please read it and answer the customer. Nothing was changed.');
+    return c.out;
+  }
+  if (!wishes.length) say(c, 'anything_else');
   // The form has room for one order ID, so with two of them we can't know which one to change.
   if (changes.length && ids.length > 1) return say(c, 'one_order_at_a_time');
   if (changes.includes('cancel') && changes.length > 1) return say(c, 'which_change');
@@ -62,9 +70,12 @@ export function decide(s: Situation, read: Form, readMore = false): Outcome {
   return c.out;
 }
 
-/** "Cancel it and give my money back" is one wish: a cancel already sends the money back. */
-function withoutOverlap(form: Form): Wish[] {
+/** What the customer really asks for. Models often name the same wish twice. */
+export function wishesOf(form: Pick<Form, 'actions' | 'topic'>): Wish[] {
   const wishes = new Set(form.actions);
+  // "I will return the kurti, how many days do I have?" first needs an answer. It opens no return.
+  if (wishes.has('question') && form.topic === 'returns') wishes.delete('return');
+  // "Cancel it and give my money back": a cancel already sends the money back.
   if (wishes.has('cancel')) { wishes.delete('refund'); wishes.delete('return'); }
   if (wishes.has('refund')) wishes.delete('return');
   return [...wishes];
@@ -115,7 +126,7 @@ function isBlocked(c: Case, wish: Wish, order: Order | null): boolean {
 
 function undoes(wish: Wish, { form }: OtherMessage): boolean {
   if (!form || form.asks_about_someone_else || form.tries_to_change_rules) return false; // such a message changes nothing itself
-  return withoutOverlap(form).some((w) => UNDOES[wish]?.includes(w));
+  return wishesOf(form).some((w) => UNDOES[wish]?.includes(w));
 }
 
 /** A message that names no order could mean any of them. */

@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "node eval/run.ts",
+    "model:record": "npm run build && node eval/record.ts",
     "test:kill": "npm run build && node test/kill/run.ts",
     "demo-kill": "node scripts/demo-kill.mjs"
   },
