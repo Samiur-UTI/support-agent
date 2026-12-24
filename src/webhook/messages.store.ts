@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { Db } from '../db/db.js';
 import { contentHash, type CustomerMessage } from './event.js';
 
+/** The stored answer, or the news that there is none yet. */
 export interface SavedMessage {
   state: 'received' | 'done';
   reply: string | null;
@@ -17,7 +19,7 @@ export class MessagesStore {
   constructor(@Inject(Db) private readonly db: Db) {}
 
   /** Saves a new message, or finds the earlier copy. `clash` means the event ID belongs to a different message. */
-  save(m: CustomerMessage): Promise<SavedMessage | 'clash'> {
+  save(m: CustomerMessage): Promise<(SavedMessage & { isNew: boolean }) | 'clash'> {
     const hash = contentHash(m);
     return this.db.asCustomer(m.brand, m.phone, async (tx) => {
       // Two copies at once: the second waits here until the first is saved, then inserts nothing.
@@ -27,7 +29,7 @@ export class MessagesStore {
          on conflict do nothing`,
         [m.brand, m.eventId, m.phone, m.seq, m.sentAt, m.text, hash, MESSAGE_LEASE_SECONDS],
       );
-      if (added.rowCount) return { state: 'received', reply: null, actions: null, policy_version: null };
+      if (added.rowCount) return { isNew: true, state: 'received', reply: null, actions: null, policy_version: null };
 
       const { rows } = await tx.query<SavedMessage>(
         `select state, reply, actions, policy_version from messages
@@ -35,7 +37,31 @@ export class MessagesStore {
         [m.brand, m.eventId, hash],
       );
       // No row: other text, or another customer's event, which row-level security hides. Both get the same answer.
-      return rows[0] ?? 'clash';
+      return rows[0] ? { isNew: false, ...rows[0] } : 'clash';
     });
   }
+
+  find(m: CustomerMessage): Promise<SavedMessage> {
+    return this.db.asCustomer(m.brand, m.phone, (tx) => read(tx, m));
+  }
+
+  /**
+   * Call it before sending a holding text. It writes down that the real answer must follow later.
+   * If the answer was saved just now, nothing is written and the answer comes back instead.
+   */
+  findOrHold(m: CustomerMessage): Promise<SavedMessage> {
+    return this.db.asCustomer(m.brand, m.phone, async (tx) => {
+      await tx.query(`
+        update messages set holding_sent_at = coalesce(holding_sent_at, now())
+         where brand = $1 and event_id = $2 and state = 'received'`, [m.brand, m.eventId]);
+      return read(tx, m);
+    });
+  }
+}
+
+async function read(tx: PoolClient, m: CustomerMessage): Promise<SavedMessage> {
+  const row = (await tx.query<SavedMessage>(
+    'select state, reply, actions, policy_version from messages where brand = $1 and event_id = $2', [m.brand, m.eventId])).rows[0];
+  if (!row) throw new Error('A saved message is gone');
+  return row;
 }

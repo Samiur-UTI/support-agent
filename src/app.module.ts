@@ -13,6 +13,7 @@ import { StaffData } from './staff/staff.data.js';
 import { TestCustomers } from './staff/test-customers.js';
 import { MessagesStore } from './webhook/messages.store.js';
 import { MessagePickup } from './webhook/pickup.js';
+import { MessageProcessor } from './webhook/process.js';
 import { WebhookController } from './webhook/webhook.controller.js';
 
 @Module({})
@@ -22,7 +23,7 @@ export class AppModule implements NestModule {
       module: AppModule,
       controllers: [HealthController, WebhookController, LoginController, StaffController],
       providers: [
-        { provide: CONFIG, useValue: config }, Db, PaymentsClient, MessagesStore, RefundWorker, RefundActions, MessagePickup,
+        { provide: CONFIG, useValue: config }, Db, PaymentsClient, MessagesStore, RefundWorker, RefundActions, MessageProcessor, MessagePickup,
         StaffLogin, StaffData, TestCustomers,
       ],
     };
