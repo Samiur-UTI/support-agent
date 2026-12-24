@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { CATALOGUE, idOf, type TextBrief } from '../src/replies/catalogue.js';
 import { LANGUAGES, problemsIn } from '../src/replies/check.js';
+import { fillText } from '../src/replies/texts.js';
 
 const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 const { texts } = JSON.parse(read('replies/texts.json')) as { texts: Record<string, Record<string, string>> };
@@ -29,6 +30,13 @@ test('every text key in the rules is on the list', () => {
     expect(used, k).toContain(k);
     expect(names.has(k), k).toBe(true);
   }
+});
+
+test('facts go into the text once, and a missing one is an error', () => {
+  const facts = { order: 'ORD-1', amount: 6800, reason: 'It says {order} and $& on the box' };
+  expect(fillText('refund_rejected', 'english', facts)).toBe('Sorry, the refund of BDT 6,800 for order ORD-1 was not approved.\nReason: It says {order} and $& on the box\n'
+    + 'If you do not agree, write to us and a colleague will look at it again.');
+  expect(() => fillText('refund_rejected', 'bangla', { order: 'ORD-1', amount: 1 })).toThrow('reason');
 });
 
 describe('the checks find', () => {

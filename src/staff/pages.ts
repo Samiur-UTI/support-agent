@@ -103,15 +103,17 @@ ${refundForms(staff, r)}
 </article>`;
 }
 
+const LANGUAGE_WORDS = { bangla: 'Bangla', banglish: 'Banglish', english: 'English' };
+
 function refundForms(staff: Staff, r: RefundRow): SafeHtml {
   switch (r.state) {
     case 'awaiting_approval': return html`<div class="actions">
 ${refundForm(staff, r, 'approve', 'Approve')}
-${refundForm(staff, r, 'reject', 'Reject', 'Reason for rejecting')}
+${refundForm(staff, r, 'reject', 'Reject', `Reason (the customer reads this, so write it kindly, in ${LANGUAGE_WORDS[r.language]})`)}
 </div>`;
     case 'needs_review': return html`<div class="actions">
 ${refundForm(staff, r, 'try-again', 'Try again')}
-${refundForm(staff, r, 'reject', 'Reject', 'Reason for rejecting')}
+${refundForm(staff, r, 'reject', 'Reject', `Reason (the customer reads this, so write it kindly, in ${LANGUAGE_WORDS[r.language]})`)}
 ${refundForm(staff, r, 'settle', 'Settle by hand', 'How was the money paid?')}
 </div>`;
     // The worker still owns this refund, so a click here could only do harm.
@@ -124,6 +126,7 @@ function refundForm(staff: Staff, r: RefundRow, action: RefundAction, button: st
   return html`<form method="post" action="/staff/refunds/${encodeURIComponent(r.order_id)}/${action}">
 ${csrf(staff)}
 ${textLabel && html`<label for="${id}">${textLabel}</label><input id="${id}" name="text" maxlength="${MAX_TEXT}" required>`}
+${r.photo_to_check && (action === 'approve' || action === 'try-again') && html`<label><input type="checkbox" name="photo_checked" value="yes" required> I checked the customer’s photo</label>`}
 <button class="${action === 'approve' ? 'main' : ''}">${button}</button>
 </form>`;
 }

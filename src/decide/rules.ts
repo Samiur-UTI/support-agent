@@ -296,7 +296,7 @@ function refund(c: Case, o: Order): void {
     c.form.reason ? `The customer says: ${c.form.reason.replace('_', ' ')}.` : 'The customer gave no clear reason.',
     c.policy.damage_photo_required && 'The policy asks for a photo.',
     hours && `The policy asks for a report within ${hours} hours of delivery.`,
-  ].filter(Boolean).join(' '));
+  ].filter(Boolean).join(' '), c.policy.damage_photo_required ?? false);
   sayWaiting(c, o);
 }
 
@@ -352,9 +352,9 @@ function hasRefund(c: Case, o: Order): void {
   sayRefundState(c, o);
 }
 
-function openRefund(c: Case, o: Order, needsPerson: boolean, reason: string): void {
+function openRefund(c: Case, o: Order, needsPerson: boolean, reason: string, photoNeeded = false): void {
   const state = needsPerson ? 'awaiting_approval' : 'ready';
-  c.out.refund = { orderId: o.order_id, state, needsPerson, reason, language: c.form.language };
+  c.out.refund = { orderId: o.order_id, state, needsPerson, photoNeeded, reason, language: c.form.language };
   c.out.actions.push({ type: 'refund_request', order_id: o.order_id, amount_bdt: o.total_bdt, state });
 }
 
@@ -373,8 +373,9 @@ function sayReportTime(c: Case): void {
 
 /** Only "confirmed" may sound like the money is back. */
 function sayRefundState(c: Case, o: Order): void {
-  const { state } = o.refund!;
-  const key = state === 'confirmed' ? 'refund_confirmed' : state === 'rejected' ? 'refund_rejected'
+  const { state, reject_reason: reason } = o.refund!;
+  if (state === 'rejected') return void say(c, 'refund_rejected', { order: o.order_id, amount: o.total_bdt, reason: reason ?? '-' });
+  const key = state === 'confirmed' ? 'refund_confirmed'
     : state === 'awaiting_approval' ? 'refund_waits' : state === 'needs_review' ? 'refund_with_person' : 'refund_on_its_way';
   say(c, key, { order: o.order_id, amount: o.total_bdt });
 }

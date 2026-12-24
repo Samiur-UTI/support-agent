@@ -43,6 +43,16 @@ describe('what each refund lets a person do', () => {
     expect(await nadia.notice()).toBe(''); // shown once
   });
 
+  test('the policy asks for a photo: the page has a box, and without it nothing is approved', async () => {
+    await addRefund(s.owner, { amount: 6800, state: 'awaiting_approval' });
+    expect((await nadia.get('/staff')).body).not.toContain('photo_checked');
+    await s.owner.query('update refunds set photo_needed = true');
+    expect((await nadia.get('/staff')).body).toContain('I checked the customer’s photo');
+    expect(await nadia.click('/staff/refunds/ORD-1/approve')).toContain('The policy asks for a photo');
+    expect((await refund()).state).toBe('awaiting_approval');
+    expect(await nadia.click('/staff/refunds/ORD-1/approve', { photo_checked: 'yes' })).toContain('You approved');
+  });
+
   test('waiting for approval: reject needs a reason', async () => {
     await addRefund(s.owner, { amount: 6800, state: 'awaiting_approval' });
     expect(await nadia.click('/staff/refunds/ORD-1/reject', { text: ' \0 ' })).toContain('Write a reason');
@@ -50,6 +60,7 @@ describe('what each refund lets a person do', () => {
     expect((await refund()).state).toBe('awaiting_approval');
     expect(await nadia.click('/staff/refunds/ORD-1/reject', { text: 'worn, no tags' })).toContain('You rejected the refund for ORD-1');
     expect(await refund()).toMatchObject({ state: 'rejected', closed_by: 'nadia', reject_reason: 'worn, no tags' });
+    expect((await nadia.get('/staff/outbox')).body).toContain('Reason: worn, no tags');
   });
 
   test('needs a look: try again', async () => {

@@ -26,7 +26,7 @@ export const STATE_WORDS: Record<RefundState, string> = {
 // None of these says "refunded": only the provider's answer can confirm that.
 const DONE: Record<RefundAction, (orderId: string) => string> = {
   approve: (id) => `You approved the refund for ${id}. The system will send it now.`,
-  reject: (id) => `You rejected the refund for ${id}. No money will be sent.`,
+  reject: (id) => `You rejected the refund for ${id}. No money will be sent, and the customer is told your reason.`,
   'try-again': (id) => `The system will try the refund for ${id} again. It checks with the payment provider first if money may have moved.`,
   settle: (id) => `You closed the refund for ${id} by hand. The customer is told that it is confirmed.`,
 };
@@ -44,6 +44,7 @@ export function refundNotice(action: RefundAction, orderId: string, result: Acti
   switch (result.why) {
     case 'not_found': return { good: false, text: 'Nothing changed. Your shop has no such refund.' };
     case 'text_missing': return nothing(action === 'settle' ? 'Write a note that says how the money was paid.' : 'Write a reason.');
+    case 'photo_not_checked': return nothing('The policy asks for a photo. Look at it in your shop’s inbox, then tick the box and click again.');
     case 'may_already_be_paid':
       return nothing('The money may already be with the customer, so it can’t be rejected. Use “Try again”, or check with the payment provider and settle it by hand.');
     case 'provider_shows_a_payment':

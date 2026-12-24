@@ -9,7 +9,10 @@ alter table outbox add column event_id text; -- which message a late answer belo
 drop index one_open_task_per_order;
 create unique index one_open_task_per_order on tasks (brand, phone, order_id, kind) where state = 'open' and order_id is not null;
 
--- 3. The policies from the client's files. Aurora's notice of 15 November changes only the return time.
+-- 3. True when the policy asks for a photo. Then a person must say they checked it before the money goes out.
+alter table refunds add column photo_needed boolean not null default false;
+
+-- 4. The policies from the client's files. Aurora's notice of 15 November changes only the return time.
 insert into policies (brand, version, starts_at, created_by, settings) values
   ('aurora', 1, '2026-03-01 00:00+06', 'policies/aurora.md', '{
     "return_days": 7, "return_condition": "unworn_with_tags", "damage_photo_required": true, "refund_days": [5, 7]}'),

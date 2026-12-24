@@ -202,11 +202,15 @@ describe('return', () => {
 describe('refund', () => {
   test('a delivered, paid order: always waits for a person, also when it is small', () => {
     const o = run(AURORA, [delivered({ total_bdt: 950 })], form(['refund'], { reason: 'damaged' }));
-    expect(o.refund).toMatchObject({ state: 'awaiting_approval', needsPerson: true, reason: expect.stringContaining('damaged') });
+    expect(o.refund).toMatchObject({ state: 'awaiting_approval', needsPerson: true, photoNeeded: true, reason: expect.stringContaining('damaged') });
     expect(keys(o)).toEqual(['refund_waits', 'send_photo']);
   });
   test('only Aurora asks for a photo', () => {
-    for (const policy of [BYTEKART, GREENLEAF]) expect(keys(run(policy, [delivered()], form(['refund'], { reason: 'damaged' })))).toEqual(['refund_waits']);
+    for (const policy of [BYTEKART, GREENLEAF]) {
+      const o = run(policy, [delivered()], form(['refund'], { reason: 'damaged' }));
+      expect(keys(o)).toEqual(['refund_waits']);
+      expect(o.refund?.photoNeeded).toBe(false);
+    }
   });
   test('money that nobody paid is never refunded', () => {
     for (const status of ['placed', 'packed', 'shipped', 'cancelled'] as const) {
@@ -221,6 +225,10 @@ describe('refund', () => {
   test('paid but not delivered: no refund yet', () => {
     expect(keys(run(BYTEKART, [order()], form(['refund'])))).toEqual(['refund_needs_cancel']);
     expect(keys(run(BYTEKART, [order({ status: 'shipped' })], form(['refund'])))).toEqual(['not_delivered_yet']);
+  });
+  test('the status after a rejection repeats the reason that staff wrote', () => {
+    const o = run(BYTEKART, [delivered({ refund: { state: 'rejected', uncertain: false, reject_reason: 'The seal was open' } })], form(['status']));
+    expect(o.lines).toContainEqual({ key: 'refund_rejected', facts: { order: expect.any(String), amount: expect.any(Number), reason: 'The seal was open' } });
   });
   test('an order that has a refund never gets a second one', () => {
     for (const [state, key] of [['awaiting_approval', 'refund_waits'], ['ready', 'refund_on_its_way'], ['sending', 'refund_on_its_way'],

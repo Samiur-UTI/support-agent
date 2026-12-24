@@ -38,7 +38,7 @@ export class StaffController {
 
   @Post('refunds/:orderId/approve')
   approve(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('orderId') orderId: string) {
-    return this.decide(req, res, 'approve', orderId, ({ brand, username }, id) => this.refunds.approve(brand, id, username));
+    return this.decide(req, res, 'approve', orderId, ({ brand, username }, id) => this.refunds.approve(brand, id, username, field(req, 'photo_checked') === 'yes'));
   }
 
   @Post('refunds/:orderId/reject')
@@ -48,7 +48,7 @@ export class StaffController {
 
   @Post('refunds/:orderId/try-again')
   tryAgain(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('orderId') orderId: string) {
-    return this.decide(req, res, 'try-again', orderId, ({ brand, username }, id) => this.refunds.tryAgain(brand, id, username));
+    return this.decide(req, res, 'try-again', orderId, ({ brand, username }, id) => this.refunds.tryAgain(brand, id, username, field(req, 'photo_checked') === 'yes'));
   }
 
   @Post('refunds/:orderId/settle')

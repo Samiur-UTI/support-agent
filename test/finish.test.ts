@@ -30,7 +30,7 @@ const pickupWith = (decide: Decider['decide'], read: Decider['read'] = async () 
 const DECISION: Decision = {
   reply: 'We saved your request.', actions: [{ type: 'refund_request' }], policyVersion: 2,
   audit: { actorType: 'code', actor: 'rules', action: 'refund_requested', inputs: { why: 'damaged' } },
-  refund: { orderId: 'ORD-1', state: 'awaiting_approval', needsPerson: true, reason: 'damaged', language: 'banglish' },
+  refund: { orderId: 'ORD-1', state: 'awaiting_approval', needsPerson: true, photoNeeded: true, reason: 'damaged', language: 'banglish' },
   tasks: [{ kind: 'photo', orderId: 'ORD-1', note: 'Ask for a photo' }],
 };
 
@@ -40,7 +40,7 @@ describe('finishing a message', () => {
     expect(await finish(held(), DECISION)).toBe(true);
     expect(await rows('messages')).toMatchObject([{ state: 'done', reply: DECISION.reply, actions: DECISION.actions, policy_version: 2, decided_at: expect.any(Date) }]);
     // The amount is the order's own. The decision has no field for it.
-    expect(await rows('refunds')).toMatchObject([{ amount_bdt: 1500, state: 'awaiting_approval', needs_person: true, language: 'banglish', source_event_id: 'e1', policy_version: 2 }]);
+    expect(await rows('refunds')).toMatchObject([{ amount_bdt: 1500, state: 'awaiting_approval', needs_person: true, photo_needed: true, language: 'banglish', source_event_id: 'e1', policy_version: 2 }]);
     expect(await rows('tasks')).toMatchObject([{ kind: 'photo', order_id: 'ORD-1', event_id: 'e1' }]);
     expect(await rows('audit')).toMatchObject([{ actor_type: 'code', event_id: 'e1', order_id: 'ORD-1', policy_version: 2, inputs: { why: 'damaged', refund_opened: true } }]);
   });

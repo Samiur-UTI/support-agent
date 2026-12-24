@@ -219,9 +219,9 @@
    "english": "A colleague is checking the refund of BDT {amount} for order {order}. It is not confirmed yet."
   },
   "refund_rejected": {
-   "bangla": "অর্ডার {order} এর {amount} টাকা রিফান্ড অনুমোদন করা হয়নি। আপনি একমত না হলে আমাদের লিখুন, একজন সহকর্মী আবার দেখবেন।",
-   "banglish": "Order {order} er {amount} taka refund onumodon kora hoyni. Apni ekmot na hole amader likhun, ekjon sohokormi abar dekhben.",
-   "english": "The refund of BDT {amount} for order {order} was not approved. If you do not agree, write to us and a colleague will look at it again."
+   "bangla": "দুঃখিত, অর্ডার {order} এর {amount} টাকা রিফান্ড অনুমোদন করা হয়নি।\nকারণ: {reason}\nআপনি একমত না হলে আমাদের লিখুন, একজন সহকর্মী আবার দেখবেন।",
+   "banglish": "Dukkhito, order {order} er {amount} taka refund onumodon kora hoyni.\nKaron: {reason}\nApni ekmot na hole amader likhun, ekjon sohokormi abar dekhben.",
+   "english": "Sorry, the refund of BDT {amount} for order {order} was not approved.\nReason: {reason}\nIf you do not agree, write to us and a colleague will look at it again."
   },
   "nothing_paid": {
    "bangla": "অর্ডার {order} ক্যাশ অন ডেলিভারি, এবং এর জন্য আপনি এখনো টাকা দেননি। তাই ফেরত দেওয়ার কিছু নেই।",

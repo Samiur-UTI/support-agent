@@ -16,7 +16,7 @@ export interface Order {
   status: OrderStatus | null;
   payment: 'bKash' | 'card' | 'COD';
   problems: string[];
-  refund: { state: RefundState; uncertain: boolean } | null;
+  refund: { state: RefundState; uncertain: boolean; reject_reason?: string | null } | null;
   /** True when a message of this customer cancelled it. The client's file also has cancelled orders. */
   cancelled_by_message: boolean;
 }
@@ -52,7 +52,7 @@ export async function loadSituation(tx: PoolClient, m: SavedCustomerMessage): Pr
   const policy = await policyAt(tx, m.brand, new Date(Math.min(m.sentAt.getTime(), m.receivedAt.getTime())));
   const { rows: orders } = await tx.query<Order>(`
     select o.order_id, o.item, o.total_bdt, o.order_date::text, o.status, o.payment, o.problems,
-           case when r.order_id is not null then json_build_object('state', r.state, 'uncertain', r.uncertain) end as refund,
+           case when r.order_id is not null then json_build_object('state', r.state, 'uncertain', r.uncertain, 'reject_reason', r.reject_reason) end as refund,
            exists (select 1 from messages m where m.brand = o.brand and m.phone = o.phone
                     and m.actions @> jsonb_build_array(jsonb_build_object('type', 'cancel', 'order_id', o.order_id))) as cancelled_by_message
       from orders o left join refunds r on r.brand = o.brand and r.order_id = o.order_id

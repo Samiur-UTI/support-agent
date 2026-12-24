@@ -31,6 +31,8 @@ export interface Decision {
     state: 'awaiting_approval' | 'ready';
     /** No default on purpose: code has to say "false" to pay without a person. */
     needsPerson: boolean;
+    /** The policy asks for a photo, so staff must check it before they approve. */
+    photoNeeded?: boolean;
     reason: string;
     /** The language of the later "your refund is confirmed". */
     language: Language;
@@ -103,9 +105,9 @@ async function openRefund(
   if (!order) throw new Error('A decision named an order this customer does not have'); // a bug in the decider: save nothing
 
   const added = await tx.query(`
-    insert into refunds (brand, order_id, phone, amount_bdt, state, needs_person, reason, language, source_event_id, policy_version)
-    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict do nothing`,
+    insert into refunds (brand, order_id, phone, amount_bdt, state, needs_person, reason, language, source_event_id, policy_version, photo_needed)
+    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict do nothing`,
   [message.brand, refund.orderId, message.phone, order.total_bdt, refund.state, refund.needsPerson, refund.reason,
-    refund.language, message.eventId, policyVersion]);
+    refund.language, message.eventId, policyVersion, refund.photoNeeded ?? false]);
   return added.rowCount === 1;
 }
