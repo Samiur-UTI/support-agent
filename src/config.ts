@@ -12,6 +12,8 @@ export interface Config {
   dbRoleSecret: string;
   /** False only on a developer's computer, where the page has no https. */
   staffCookieSecure: boolean;
+  /** Without it the app runs in rules mode: it answers simple questions, and a person does the rest. */
+  cloudflare: { account: string; token: string } | null;
 }
 
 export const CONFIG = Symbol('CONFIG');
@@ -34,6 +36,15 @@ function readSecureCookie(env: NodeJS.ProcessEnv): boolean {
   return value === 'true';
 }
 
+function readCloudflare(env: NodeJS.ProcessEnv): Config['cloudflare'] {
+  const account = env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const token = env.CLOUDFLARE_API_TOKEN?.trim();
+  if (!account && !token) return null;
+  // Half a key is a mistake. Without this, the app would quietly stay in rules mode.
+  if (!account || !token) throw new Error('Set both CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, or neither');
+  return { account, token };
+}
+
 /** Reads every setting once at start, so a missing one stops the app instead of failing later. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
@@ -45,5 +56,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     db: { host: required(env, 'DB_HOST'), port: Number(env.DB_PORT ?? 5432), database: required(env, 'DB_NAME') },
     dbRoleSecret: required(env, 'DB_ROLE_SECRET'),
     staffCookieSecure: readSecureCookie(env),
+    cloudflare: readCloudflare(env),
   };
 }
