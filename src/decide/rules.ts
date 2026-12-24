@@ -181,11 +181,15 @@ function question(c: Case): void {
   switch (c.form.topic) {
     case 'returns': {
       const item = c.form.product;
-      if (p.no_return_items && (!item || isNoReturnItem(c, item))) return void say(c, 'policy_no_returns');
+      if (p.no_return_items && (!item || isNoReturnItem(c, item))) {
+        say(c, 'policy_no_returns');
+        return sayReportTime(c);
+      }
       if (p.return_days === null) return silent();
-      if (p.return_days_sale === null) return void say(c, 'policy_returns', { days: p.return_days });
-      if (item && isOnSale(c, item, lastMoment(c))) return void say(c, 'policy_returns_sale', { days: p.return_days_sale });
-      return void say(c, 'policy_returns_both', { days: p.return_days, sale_days: p.return_days_sale });
+      if (p.return_days_sale === null) say(c, 'policy_returns', { days: p.return_days });
+      else if (item && isOnSale(c, item, lastMoment(c))) say(c, 'policy_returns_sale', { days: p.return_days_sale });
+      else say(c, 'policy_returns_both', { days: p.return_days, sale_days: p.return_days_sale });
+      return sayCondition(c);
     }
     case 'warranty': return p.warranty ? void say(c, 'policy_warranty') : silent();
     case 'delivery':
@@ -253,7 +257,10 @@ function changeAddress(c: Case, o: Order): void {
 function returnItem(c: Case, o: Order): void {
   if (o.status === 'cancelled') return alreadyCancelled(c, o);
   if (o.refund) return hasRefund(c, o);
-  if (isNoReturnItem(c, o.item)) return void say(c, 'no_return_of_item', { order: o.order_id, item: o.item });
+  if (isNoReturnItem(c, o.item)) {
+    say(c, 'no_return_of_item', { order: o.order_id, item: o.item });
+    return sayReportTime(c);
+  }
   if (needsLook(c, o)) return;
   if (o.status !== 'delivered') return void say(c, 'not_delivered_yet', { order: o.order_id });
   if (isCash(o)) return toPerson(c, 'cash_return', o, 'The customer wants to return an order that was paid in cash.');
@@ -267,6 +274,7 @@ function returnItem(c: Case, o: Order): void {
   addTask(c, 'return', o, 'Return accepted. Check the item when it arrives: the customer gets the money after that.');
   c.out.actions.push({ type: 'return_request', order_id: o.order_id });
   say(c, 'return_accepted', { order: o.order_id });
+  sayCondition(c);
 }
 
 /** The customer wants money back, mostly because something is wrong with the item. A person always approves. */
@@ -353,6 +361,14 @@ function openRefund(c: Case, o: Order, needsPerson: boolean, reason: string): vo
 function sayWaiting(c: Case, o: Order): void {
   say(c, 'refund_waits', { order: o.order_id, amount: o.total_bdt });
   if (c.policy.damage_photo_required) say(c, 'send_photo');
+}
+
+// These have their own texts, because staff can change them in the policy.
+function sayCondition(c: Case): void {
+  if (c.policy.return_condition) say(c, `condition_${c.policy.return_condition}`);
+}
+function sayReportTime(c: Case): void {
+  if (c.policy.damage_report_hours !== null) say(c, 'damage_report_time', { hours: c.policy.damage_report_hours });
 }
 
 /** Only "confirmed" may sound like the money is back. */

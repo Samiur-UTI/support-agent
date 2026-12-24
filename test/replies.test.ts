@@ -1,0 +1,51 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import { CATALOGUE, idOf, type TextBrief } from '../src/replies/catalogue.js';
+import { LANGUAGES, problemsIn } from '../src/replies/check.js';
+
+const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+const { texts } = JSON.parse(read('replies/texts.json')) as { texts: Record<string, Record<string, string>> };
+
+test.each(CATALOGUE.map((b) => [idOf(b), b] as const))('%s: all three languages pass the checks', (id, brief) => {
+  for (const l of LANGUAGES) expect(problemsIn(brief, l, texts[id]?.[l]), l).toEqual([]);
+});
+
+test('one text for each entry, and no extra ones', () => {
+  expect(Object.keys(texts).sort()).toEqual(CATALOGUE.map(idOf).sort());
+});
+
+/** These have an approved wording in the code already. */
+const ELSEWHERE = ['colleague_will_confirm', 'refund_confirmed'];
+
+test('every text key in the rules is on the list', () => {
+  const rules = read('decide/rules.ts');
+  const names = new Set(CATALOGUE.map((b) => b.key));
+  // Quoted keys in say(...) and in the two places that choose a key first.
+  const used = [...rules.matchAll(/'([a-z]+(?:_[a-z]+)+)'/g)].map((m) => m[1]!).filter((k) => new RegExp(`(?:say\\(c, |\\? |: )[^;]*'${k}'`).test(rules));
+  const said = [...rules.matchAll(/say\(c, '([a-z_]+)'/g)].map((m) => m[1]!);
+  expect(said.length).toBeGreaterThan(25);
+  expect(said.filter((k) => !names.has(k) && !ELSEWHERE.includes(k))).toEqual([]);
+  for (const k of ['only_own_orders', 'cannot_do_that', 'changed_mind', 'changed_mind_too_late', 'refund_on_its_way', 'refund_with_person', 'refund_rejected']) {
+    expect(used, k).toContain(k);
+    expect(names.has(k), k).toBe(true);
+  }
+});
+
+describe('the checks find', () => {
+  const brief: TextBrief = { key: 'x', facts: ['order'], say: '' };
+  test.each([
+    ['a missing fact', 'english', 'Your order is cancelled.', 'facts'],
+    ['an invented fact', 'english', 'Order {order}, {amount}.', 'facts'],
+    ['a fact that is there twice', 'english', '{order} {order}', 'facts'],
+    ['a number', 'english', 'Order {order} comes in 3 days.', 'number'],
+    ['a Bangla number', 'bangla', 'অর্ডার {order} ৩ দিন', 'number'],
+    ['Latin letters in Bangla', 'bangla', 'অর্ডার {order} BDT', 'letters'],
+    ['Bangla letters in Banglish', 'banglish', 'Order {order} বাতিল', 'letters'],
+    ['"refunded"', 'english', 'Order {order} was refunded.', 'money is back'],
+    ['the same in Bangla', 'bangla', 'অর্ডার {order} এর টাকা ফেরত দেওয়া হয়েছে', 'money is back'],
+    ['the same in Banglish', 'banglish', 'Order {order} er refund hoye geche', 'money is back'],
+    ['"soon"', 'english', 'Order {order} comes soon.', 'promises'],
+  ] as const)('%s', (_, language, body, problem) => {
+    expect(problemsIn(brief, language, body).join()).toContain(problem);
+  });
+});

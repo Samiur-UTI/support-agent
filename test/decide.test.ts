@@ -172,7 +172,7 @@ describe('return', () => {
       const o = run(AURORA, [kurti(day)], form(['return']));
       expectNoChange(o); // the money waits until the item is back
       expect(kinds(o), day).toEqual([accepted ? 'return' : 'return_check']);
-      expect(keys(o), day).toEqual([accepted ? 'return_accepted' : 'colleague_will_confirm']);
+      expect(keys(o), day).toEqual(accepted ? ['return_accepted', 'condition_unworn_with_tags'] : ['colleague_will_confirm']);
     }
   });
   test('ByteKart: 7 days', () => {
@@ -186,8 +186,8 @@ describe('return', () => {
   });
   test('food is refused, but damaged food is not a return', () => {
     const honey = delivered({ item: 'Honey 500g' });
-    expect(keys(run(GREENLEAF, [honey], form(['return'])))).toEqual(['no_return_of_item']);
-    expect(keys(run(GREENLEAF, [honey], form(['refund'], { reason: 'changed_mind' })))).toEqual(['no_return_of_item']);
+    expect(keys(run(GREENLEAF, [honey], form(['return'])))).toEqual(['no_return_of_item', 'damage_report_time']);
+    expect(keys(run(GREENLEAF, [honey], form(['refund'], { reason: 'changed_mind' })))).toEqual(['no_return_of_item', 'damage_report_time']);
     expect(run(GREENLEAF, [honey], form(['return', 'refund'], { reason: 'damaged' })).refund).toMatchObject({ state: 'awaiting_approval' });
   });
   test('not delivered: no return. Paid in cash: a person', () => {
@@ -267,10 +267,10 @@ test('questions are answered from the policy, or go to a person', () => {
     const o = run(policy, [], form(['question'], { topic, product }));
     return o.lines.map((l) => [l.key, ...Object.values(l.facts)].join(' ')).join();
   };
-  expect(ask(AURORA, 'returns', 'Cotton kurti')).toBe('policy_returns_both 10 3');
-  expect(ask(AURORA, 'returns', 'Jamdani saree')).toBe('policy_returns_sale 3');
-  expect(ask(BYTEKART, 'returns')).toBe('policy_returns 7');
-  expect(ask(GREENLEAF, 'returns')).toBe('policy_no_returns');
+  expect(ask(AURORA, 'returns', 'Cotton kurti')).toBe('policy_returns_both 10 3,condition_unworn_with_tags');
+  expect(ask(AURORA, 'returns', 'Jamdani saree')).toBe('policy_returns_sale 3,condition_unworn_with_tags');
+  expect(ask(BYTEKART, 'returns')).toBe('policy_returns 7,condition_sealed_box');
+  expect(ask(GREENLEAF, 'returns')).toBe('policy_no_returns,damage_report_time 24');
   expect(ask(BYTEKART, 'warranty')).toBe('policy_warranty');
   expect(ask(GREENLEAF, 'delivery')).toBe('delivery_time 2 3 4 6');
   expect(ask(GREENLEAF, 'cancellation')).toBe('policy_cancel_cash_until_delivered');
@@ -321,7 +321,7 @@ describe("the 12 sample lines on the client's own orders", () => {
   });
   test('e03: both return times, and no return is opened', async () => {
     const o = await line('aurora', MITU, 'kurti ta return korbo, koto din er moddhe korte hobe?', form(['question'], { topic: 'returns', product: 'Cotton kurti' }));
-    expect(o).toMatchObject({ lines: [{ key: 'policy_returns_both', facts: { days: 10, sale_days: 3 } }], actions: [], tasks: [] });
+    expect(o).toMatchObject({ lines: [{ key: 'policy_returns_both', facts: { days: 10, sale_days: 3 } }, { key: 'condition_unworn_with_tags' }], actions: [], tasks: [] });
   });
   test('e05, e04: the monitor is shipped, so no address change and no cancel', async () => {
     const e05 = await line('bytekart', SOHEL, "actually don't cancel, just change the address to House 7, Road 11, Banani",

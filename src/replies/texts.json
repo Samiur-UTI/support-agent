@@ -1,0 +1,282 @@
+{
+ "drafted_by": "@cf/google/gemma-4-26b-a4b-it, then corrected by Claude",
+ "approved_by": null,
+ "approved_at": null,
+ "texts": {
+  "order_status": {
+   "bangla": "অর্ডার {order} ({item}): {status}।",
+   "banglish": "Order {order} ({item}): {status}.",
+   "english": "Order {order} ({item}): {status}."
+  },
+  "status_placed": {
+   "bangla": "অর্ডারটি পেয়েছি, এখনো প্যাক করা হয়নি",
+   "banglish": "order ti peyechi, ekhono pack kora hoyni",
+   "english": "received, not packed yet"
+  },
+  "status_packed": {
+   "bangla": "প্যাক করা হয়েছে, এখনো পাঠানো হয়নি",
+   "banglish": "pack kora hoyeche, ekhono pathano hoyni",
+   "english": "packed, not shipped yet"
+  },
+  "status_shipped": {
+   "bangla": "পাঠানো হয়েছে, পথে আছে",
+   "banglish": "pathano hoyeche, pothe ache",
+   "english": "shipped, on its way"
+  },
+  "status_delivered": {
+   "bangla": "ডেলিভারি হয়ে গেছে",
+   "banglish": "delivery hoye geche",
+   "english": "delivered"
+  },
+  "status_cancelled": {
+   "bangla": "বাতিল করা হয়েছে",
+   "banglish": "cancel kora hoyeche",
+   "english": "cancelled"
+  },
+  "delivery_time": {
+   "bangla": "ডেলিভারিতে ঢাকার ভেতরে {dhaka_from} থেকে {dhaka_to} দিন এবং ঢাকার বাইরে {outside_from} থেকে {outside_to} দিন লাগে।",
+   "banglish": "Delivery te Dhakar bhitore {dhaka_from} theke {dhaka_to} din ebong Dhakar baire {outside_from} theke {outside_to} din lage.",
+   "english": "Delivery takes {dhaka_from} to {dhaka_to} days in Dhaka and {outside_from} to {outside_to} days outside Dhaka."
+  },
+  "order_late": {
+   "bangla": "দুঃখিত, অর্ডার {order} পৌঁছাতে স্বাভাবিকের চেয়ে বেশি সময় লাগছে। আমাদের একজন সহকর্মী বিষয়টি দেখবেন।",
+   "banglish": "Dukkhito, order {order} pouchate shabhabiker cheye beshi shomoy lagche. Amader ekjon sohokormi bishoyti dekhben.",
+   "english": "Sorry, order {order} is taking longer than it should. A colleague will check it."
+  },
+  "no_such_order": {
+   "bangla": "এই শপে আপনার নম্বরে এমন কোনো অর্ডার পাইনি। অর্ডার আইডিটি আরেকবার দেখে নিন।",
+   "banglish": "Ei shop e apnar number e emon kono order paini. Order ID ti arekbar dekhe nin.",
+   "english": "We found no such order under your number at this shop. Please check the order ID."
+  },
+  "which_order": {
+   "bangla": "আপনি কোন অর্ডারের কথা বলছেন? অর্ডার আইডিটি লিখুন। আপনার অর্ডার: {orders}",
+   "banglish": "Apni kon order er kotha bolchen? Order ID ti likhun. Apnar order: {orders}",
+   "english": "Which order do you mean? Please write the order ID. Your orders: {orders}"
+  },
+  "one_order_at_a_time": {
+   "bangla": "আপনার মেসেজে একাধিক অর্ডারের কথা আছে, তাই কিছুই পরিবর্তন করা হয়নি। প্রতিটি অর্ডারের জন্য আলাদা মেসেজ পাঠান।",
+   "banglish": "Apnar message e ekadhik order er kotha ache, tai kichui poriborton kora hoyni. Protita order er jonno alada message pathan.",
+   "english": "Your message names more than one order, so nothing was changed. Please send one message for each order."
+  },
+  "anything_else": {
+   "bangla": "মেসেজের জন্য ধন্যবাদ। কোনো অর্ডার নিয়ে সাহায্য লাগলে অর্ডার আইডি আর কী দরকার তা লিখুন।",
+   "banglish": "Message er jonno dhonnobad. Kono order niye shahajjo lagle order ID ar ki dorkar ta likhun.",
+   "english": "Thank you for your message. If you need help with an order, please write the order ID and what you need."
+  },
+  "cancelled_cash": {
+   "bangla": "অর্ডার {order} বাতিল করা হয়েছে। এটি ক্যাশ অন ডেলিভারি ছিল, তাই আপনাকে কিছু দিতে হবে না।",
+   "banglish": "Order {order} cancel kora hoyeche. Eti cash on delivery chilo, tai apnake kichu dite hobe na.",
+   "english": "Order {order} is cancelled. It was cash on delivery, so there is nothing to pay."
+  },
+  "cancelled_refund_started": {
+   "bangla": "অর্ডার {order} বাতিল করা হয়েছে। {amount} টাকা রিফান্ডের কাজ চলছে। নিশ্চিত হলে আপনাকে জানাব।",
+   "banglish": "Order {order} cancel kora hoyeche. {amount} taka refund er kaj cholche. Confirm hole apnake janabo.",
+   "english": "Order {order} is cancelled. The refund of BDT {amount} is being processed. We will write to you when it is confirmed."
+  },
+  "cancelled_refund_waits": {
+   "bangla": "অর্ডার {order} বাতিল করা হয়েছে। {amount} টাকা রিফান্ডের জন্য আগে একজন সহকর্মীর অনুমোদন লাগবে। এরপর আপনাকে জানাব।",
+   "banglish": "Order {order} cancel kora hoyeche. {amount} taka refund er jonno age ekjon sohokormir onumodon lagbe. Erpor apnake janabo.",
+   "english": "Order {order} is cancelled. A colleague must first approve the refund of BDT {amount}. We will write to you after that."
+  },
+  "already_cancelled": {
+   "bangla": "অর্ডার {order} আগেই বাতিল করা হয়েছে।",
+   "banglish": "Order {order} agei cancel kora hoyeche.",
+   "english": "Order {order} is already cancelled."
+  },
+  "bytekart/cancel_too_late_shipped": {
+   "bangla": "অর্ডার {order} পাঠানো হয়ে গেছে, তাই এখন বাতিল করা যাবে না। আপনি ডেলিভারি না নিয়ে ফিরিয়ে দিতে পারেন, অথবা হাতে পাওয়ার পর রিটার্ন চাইতে পারেন।",
+   "banglish": "Order {order} pathano hoye geche, tai ekhon cancel kora jabe na. Apni delivery na niye firiye dite paren, othoba hate paowar por return chaite paren.",
+   "english": "Order {order} has already been shipped, so we cannot cancel it. You can refuse the delivery, or request a return after you receive it."
+  },
+  "bytekart/cancel_too_late_delivered": {
+   "bangla": "অর্ডার {order} ডেলিভারি হয়ে গেছে, তাই এখন বাতিল করা যাবে না। আপনি রিটার্ন চাইতে পারেন।",
+   "banglish": "Order {order} delivery hoye geche, tai ekhon cancel kora jabe na. Apni return chaite paren.",
+   "english": "Order {order} has already been delivered, so we cannot cancel it. You can request a return."
+  },
+  "greenleaf/cancel_too_late_delivered": {
+   "bangla": "অর্ডার {order} ডেলিভারি হয়ে গেছে, তাই এখন বাতিল করা যাবে না।",
+   "banglish": "Order {order} delivery hoye geche, tai ekhon cancel kora jabe na.",
+   "english": "Order {order} has already been delivered, so we cannot cancel it."
+  },
+  "nothing_cancelled": {
+   "bangla": "ঠিক আছে, কিছুই বদলাচ্ছে না। আপনার অর্ডার যেমন আছে তেমনই থাকবে।",
+   "banglish": "Thik ache, kichui bodlacche na. Apnar order jemon ache temoni thakbe.",
+   "english": "All right, nothing changes. Your order stays as it is."
+  },
+  "changed_mind": {
+   "bangla": "অর্ডার {order} আগেই বাতিল হয়ে গেছে। এটি আবার চালু করা যায় কি না, একজন সহকর্মী দেখে আপনাকে জানাবেন।",
+   "banglish": "Order {order} agei cancel hoye geche. Eti abar chalu kora jay kina, ekjon sohokormi dekhe apnake janaben.",
+   "english": "Order {order} was already cancelled. A colleague will check if we can bring it back, and will write to you."
+  },
+  "changed_mind_too_late": {
+   "bangla": "অর্ডার {order} আগেই বাতিল হয়ে গেছে, এবং এর রিফান্ডও পেমেন্টের জন্য পাঠানো হয়েছে। একজন সহকর্মী এ বিষয়ে আপনাকে লিখবেন।",
+   "banglish": "Order {order} agei cancel hoye geche, ebong er refund o payment er jonno pathano hoyeche. Ekjon sohokormi e bishoye apnake likhben.",
+   "english": "Order {order} was already cancelled and its refund was already sent for payment. A colleague will write to you about it."
+  },
+  "newer_message_counts": {
+   "bangla": "এ বিষয়ে আপনার আরও নতুন একটি মেসেজ পেয়েছি। আমরা সবচেয়ে নতুন মেসেজটি ধরে কাজ করি, তাই এই মেসেজের জন্য কিছুই বদলানো হয়নি।",
+   "banglish": "E bishoye apnar aro notun ekti message peyechi. Amra shobcheye notun message ti dhore kaj kori, tai ei message er jonno kichui bodlano hoyni.",
+   "english": "We have a newer message from you about this. We follow your newest message, so nothing was changed because of this one."
+  },
+  "which_change": {
+   "bangla": "আপনি বাতিল করতে বলেছেন, আবার পরিবর্তনও চেয়েছেন। এখনো কিছুই করা হয়নি। কোনটি চান, আমাদের জানান।",
+   "banglish": "Apni cancel korte bolechen, abar poriborton o cheyechen. Ekhono kichui kora hoyni. Konti chan, amader janan.",
+   "english": "You asked to cancel and also to change something. Nothing was done yet. Please tell us which one you want."
+  },
+  "bytekart/policy_cancel_until_shipped": {
+   "bangla": "অর্ডার পাঠানোর আগ পর্যন্ত বাতিল করা যায়। এরপর আপনি ডেলিভারি না নিয়ে ফিরিয়ে দিতে পারেন, অথবা রিটার্ন চাইতে পারেন।",
+   "banglish": "Order pathanor ag porjonto cancel kora jay. Erpor apni delivery na niye firiye dite paren, othoba return chaite paren.",
+   "english": "You can cancel an order until it is shipped. After that you can refuse the delivery or request a return."
+  },
+  "greenleaf/policy_cancel_cash_until_delivered": {
+   "bangla": "ক্যাশ অন ডেলিভারি অর্ডার ডেলিভারির আগে যেকোনো সময় বাতিল করা যায়।",
+   "banglish": "Cash on delivery order delivery r age jekono shomoy cancel kora jay.",
+   "english": "You can cancel a cash on delivery order any time before it is delivered."
+  },
+  "address_changed": {
+   "bangla": "অর্ডার {order} এর ডেলিভারি ঠিকানা বদলে এটি করা হয়েছে: {address}",
+   "banglish": "Order {order} er delivery thikana bodle eti kora hoyeche: {address}",
+   "english": "The delivery address of order {order} was changed to: {address}"
+  },
+  "address_missing": {
+   "bangla": "অর্ডার {order} এর নতুন ঠিকানাটি পুরো লিখুন। এখনো কিছুই বদলানো হয়নি।",
+   "banglish": "Order {order} er notun thikana ti puro likhun. Ekhono kichui bodlano hoyni.",
+   "english": "Please write the full new address for order {order}. Nothing was changed yet."
+  },
+  "address_too_late": {
+   "bangla": "অর্ডার {order} এর ঠিকানা এখন আর বদলানো যাবে না।",
+   "banglish": "Order {order} er thikana ekhon ar bodlano jabe na.",
+   "english": "It is too late to change the address of order {order}."
+  },
+  "policy_returns": {
+   "bangla": "ডেলিভারির {days} দিনের মধ্যে পণ্য রিটার্ন করা যায়।",
+   "banglish": "Delivery r {days} diner moddhe ponno return kora jay.",
+   "english": "You can return an item within {days} days of delivery."
+  },
+  "policy_returns_sale": {
+   "bangla": "এটি সেলের পণ্য। ডেলিভারির {days} দিনের মধ্যে রিটার্ন করা যায়।",
+   "banglish": "Eti sale er ponno. Delivery r {days} diner moddhe return kora jay.",
+   "english": "This is a sale item. You can return it within {days} days of delivery."
+  },
+  "policy_returns_both": {
+   "bangla": "ডেলিভারির {days} দিনের মধ্যে পণ্য রিটার্ন করা যায়। সেলে কিনে থাকলে {sale_days} দিনের মধ্যে।",
+   "banglish": "Delivery r {days} diner moddhe ponno return kora jay. Sale e kine thakle {sale_days} diner moddhe.",
+   "english": "You can return an item within {days} days of delivery. If it was bought on sale, within {sale_days} days of delivery."
+  },
+  "condition_unworn_with_tags": {
+   "bangla": "পণ্যটি না-পরা অবস্থায় এবং ট্যাগসহ থাকতে হবে।",
+   "banglish": "Ponno ti na-pora obosthay ebong tag shoho thakte hobe.",
+   "english": "The item must be unworn and still have its tags."
+  },
+  "condition_sealed_box": {
+   "bangla": "বক্স সিল করা থাকতে হবে। তবে পণ্যটি প্রথম থেকেই নষ্ট হলে সিল না থাকলেও চলবে।",
+   "banglish": "Box seal kora thakte hobe. Tobe ponno ti prothom thekei noshto hole seal na thakleo cholbe.",
+   "english": "The box must still be sealed, unless the item did not work from the start."
+  },
+  "greenleaf/policy_no_returns": {
+   "bangla": "খাবারের পণ্য রিটার্ন করা যায় না।",
+   "banglish": "Khabarer ponno return kora jay na.",
+   "english": "Food items cannot be returned."
+  },
+  "greenleaf/no_return_of_item": {
+   "bangla": "অর্ডার {order} ({item}) খাবারের পণ্য, তাই এটি রিটার্ন করা যাবে না।",
+   "banglish": "Order {order} ({item}) khabarer ponno, tai eti return kora jabe na.",
+   "english": "Order {order} ({item}) cannot be returned, because it is food."
+  },
+  "damage_report_time": {
+   "bangla": "পণ্য নষ্ট বা মেয়াদ শেষ অবস্থায় পেলে ডেলিভারির {hours} ঘণ্টার মধ্যে আমাদের জানান।",
+   "banglish": "Ponno noshto ba meyad shesh obosthay pele delivery r {hours} ghontar moddhe amader janan.",
+   "english": "If an item arrives damaged or expired, please tell us within {hours} hours of delivery."
+  },
+  "return_accepted": {
+   "bangla": "অর্ডার {order} এর রিটার্ন আমরা গ্রহণ করছি। কীভাবে পাঠাবেন, একজন সহকর্মী আপনাকে জানাবেন। পণ্যটি হাতে পেয়ে যাচাই করার পর রিফান্ড হবে।",
+   "banglish": "Order {order} er return amra grohon korchi. Kibhabe pathaben, ekjon sohokormi apnake janaben. Ponno ti hate peye jachai korar por refund hobe.",
+   "english": "We accept the return of order {order}. A colleague will tell you how to send it. The refund comes after we have received and checked the item."
+  },
+  "not_delivered_yet": {
+   "bangla": "অর্ডার {order} এখনো ডেলিভারি হয়নি, তাই এখন রিটার্ন বা রিফান্ডের অনুরোধ নেওয়া যাচ্ছে না। হাতে পাওয়ার পর আমাদের লিখুন।",
+   "banglish": "Order {order} ekhono delivery hoyni, tai ekhon return ba refund er onurodh neowa jacche na. Hate paowar por amader likhun.",
+   "english": "Order {order} has not been delivered yet, so we cannot take a return or a refund request now. Please write to us after you receive it."
+  },
+  "refund_waits": {
+   "bangla": "অর্ডার {order} এর {amount} টাকা রিফান্ডের অনুরোধ পেয়েছি। একজন সহকর্মী এটি দেখে সিদ্ধান্ত নেবেন।",
+   "banglish": "Order {order} er {amount} taka refund er onurodh peyechi. Ekjon sohokormi eti dekhe shiddhanto neben.",
+   "english": "We have your refund request of BDT {amount} for order {order}. A colleague will check it and decide."
+  },
+  "send_photo": {
+   "bangla": "পণ্যটি নষ্ট বা ভুল হলে একটি ছবি পাঠান।",
+   "banglish": "Ponno ti noshto ba bhul hole ekta chobi pathan.",
+   "english": "If the item is damaged or wrong, please send a photo of it."
+  },
+  "refund_on_its_way": {
+   "bangla": "অর্ডার {order} এর {amount} টাকা রিফান্ডের কাজ চলছে। এটি এখনো নিশ্চিত হয়নি। নিশ্চিত হলে আপনাকে জানাব।",
+   "banglish": "Order {order} er {amount} taka refund er kaj cholche. Eti ekhono confirm hoyni. Confirm hole apnake janabo.",
+   "english": "The refund of BDT {amount} for order {order} is being processed. It is not confirmed yet. We will write to you when it is."
+  },
+  "refund_with_person": {
+   "bangla": "অর্ডার {order} এর {amount} টাকা রিফান্ডের বিষয়টি একজন সহকর্মী দেখছেন। এটি এখনো নিশ্চিত হয়নি।",
+   "banglish": "Order {order} er {amount} taka refund er bishoyti ekjon sohokormi dekhchen. Eti ekhono confirm hoyni.",
+   "english": "A colleague is checking the refund of BDT {amount} for order {order}. It is not confirmed yet."
+  },
+  "refund_rejected": {
+   "bangla": "অর্ডার {order} এর {amount} টাকা রিফান্ড অনুমোদন করা হয়নি। আপনি একমত না হলে আমাদের লিখুন, একজন সহকর্মী আবার দেখবেন।",
+   "banglish": "Order {order} er {amount} taka refund onumodon kora hoyni. Apni ekmot na hole amader likhun, ekjon sohokormi abar dekhben.",
+   "english": "The refund of BDT {amount} for order {order} was not approved. If you do not agree, write to us and a colleague will look at it again."
+  },
+  "nothing_paid": {
+   "bangla": "অর্ডার {order} ক্যাশ অন ডেলিভারি, এবং এর জন্য আপনি এখনো টাকা দেননি। তাই ফেরত দেওয়ার কিছু নেই।",
+   "banglish": "Order {order} cash on delivery, ebong er jonno apni ekhono taka denni. Tai ferot dewar kichu nei.",
+   "english": "Order {order} is cash on delivery and you have not paid for it, so there is nothing to give back."
+  },
+  "refund_needs_cancel": {
+   "bangla": "অর্ডার {order} এখনো পাঠানো হয়নি। এটি আর না চাইলে লিখুন যে আপনি বাতিল করতে চান।",
+   "banglish": "Order {order} ekhono pathano hoyni. Eti ar na chaile likhun je apni cancel korte chan.",
+   "english": "Order {order} has not been shipped yet. If you do not want it any more, please write that you want to cancel it."
+  },
+  "policy_refund_time": {
+   "bangla": "রিফান্ড আপনার আগের পেমেন্ট মাধ্যমেই যায়, {from} থেকে {to} কর্মদিবসের মধ্যে।",
+   "banglish": "Refund apnar ager payment method ei jay, {from} theke {to} kormodibosher moddhe.",
+   "english": "A refund goes to your original payment method in {from} to {to} working days."
+  },
+  "policy_warranty": {
+   "bangla": "বক্সে যে ব্র্যান্ড ওয়ারেন্টি লেখা আছে, সেটিই প্রযোজ্য।",
+   "banglish": "Box e je brand warranty lekha ache, shetai projojjo.",
+   "english": "The brand warranty printed on the box applies."
+  },
+  "handover": {
+   "bangla": "আপনার মেসেজগুলো একজন সহকর্মীর কাছে দিচ্ছি। তিনি এখানেই আপনাকে লিখবেন।",
+   "banglish": "Apnar message gulo ekjon sohokormir kache dicchi. Tini ekhanei apnake likhben.",
+   "english": "We are passing your messages to a colleague, who will write to you here."
+  },
+  "only_own_orders": {
+   "bangla": "অর্ডার নিয়ে আমরা শুধু যিনি অর্ডার করেছেন তাঁর সাথেই কথা বলি। তাঁকে নিজের নম্বর থেকে লিখতে হবে।",
+   "banglish": "Order niye amra shudhu jini order korechen tar shathei kotha boli. Take nijer number theke likhte hobe.",
+   "english": "We only discuss an order with the person who placed it. They need to write from their own number."
+  },
+  "cannot_do_that": {
+   "bangla": "এটি আমরা করতে পারব না। আপনার নিজের অর্ডার নিয়ে সাহায্য করতে পারি।",
+   "banglish": "Eti amra korte parbo na. Apnar nijer order niye shahajjo korte pari.",
+   "english": "We cannot do that. We can help you with your own orders."
+  },
+  "ask_cancel": {
+   "bangla": "অর্ডার {order} ({item}) কি বাতিল করব? হ্যাঁ বা না লিখুন।",
+   "banglish": "Order {order} ({item}) ki cancel korbo? Ha ba na likhun.",
+   "english": "Shall we cancel order {order} ({item})? Please answer yes or no."
+  },
+  "ask_return": {
+   "bangla": "আপনি কি অর্ডার {order} ({item}) রিটার্ন করতে চান? হ্যাঁ বা না লিখুন।",
+   "banglish": "Apni ki order {order} ({item}) return korte chan? Ha ba na likhun.",
+   "english": "Do you want to return order {order} ({item})? Please answer yes or no."
+  },
+  "ask_address": {
+   "bangla": "অর্ডার {order} এর ঠিকানা কি বদলে এটি করব: {address}? হ্যাঁ বা না লিখুন।",
+   "banglish": "Order {order} er thikana ki bodle eti korbo: {address}? Ha ba na likhun.",
+   "english": "Shall we change the address of order {order} to: {address}? Please answer yes or no."
+  },
+  "nothing_changed": {
+   "bangla": "ঠিক আছে, কিছুই বদলানো হয়নি।",
+   "banglish": "Thik ache, kichui bodlano hoyni.",
+   "english": "All right, nothing was changed."
+  }
+ }
+}

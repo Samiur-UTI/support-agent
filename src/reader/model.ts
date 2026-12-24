@@ -16,7 +16,7 @@ interface CloudflareAnswer {
 
 export class CloudflareModel implements Model {
   readonly name = NAME;
-  constructor(private readonly account: string, private readonly token: string) {}
+  constructor(private readonly account: string, private readonly token: string, private readonly maxTokens = 300) {}
 
   async ask(system: string, user: string, signal: AbortSignal): Promise<ModelAnswer> {
     const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${this.account}/ai/run/${NAME}`, {
@@ -24,7 +24,7 @@ export class CloudflareModel implements Model {
       headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        temperature: 0, max_tokens: 300, chat_template_kwargs: { enable_thinking: false },
+        temperature: 0, max_tokens: this.maxTokens, chat_template_kwargs: { enable_thinking: false },
       }),
     });
     const body = (await res.json().catch(() => ({}))) as CloudflareAnswer;
