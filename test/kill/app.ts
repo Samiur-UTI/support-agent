@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { NestFactory } from '@nestjs/core';
 import type { PoolClient } from 'pg';
 import type { ClaimedRefund } from '../../src/refunds/refund.worker.js';
-import type { Decider } from '../../src/webhook/pickup.js';
+import type { Decider } from '../../src/webhook/process.js';
 import { AppModule, Db, DECIDER, loadConfig, MessagePickup, PaymentsClient, RefundWorker } from './built.ts';
 import type { AppLine, Point } from './points.ts';
 
@@ -29,20 +29,24 @@ function waitToBeKilled(orderId: string, proof: { waitedMs?: number; refundId?: 
 }
 
 /** Every test message is "cancel <order>". The answer is always a small refund that needs no person. */
-const decide: Decider = async (message) => {
-  const orderId = message.text.replace('cancel ', '');
-  return {
-    reply: `Order ${orderId} is cancelled. We are sending your refund.`,
-    actions: [{ type: 'refund', order_id: orderId }],
-    policyVersion: null,
-    audit: { actorType: 'code', actor: 'kill-test', action: 'cancel_order' },
-    refund: { orderId, state: 'ready', needsPerson: false, reason: 'kill test', language: 'english' },
-  };
+const decider: Decider = {
+  read: async () => ({ form: {}, model: null, promptVersion: null, latencyMs: null, costUsd: null }),
+  decide: async (_tx, message) => {
+    const orderId = message.text.replace('cancel ', '');
+    return {
+      reply: `Order ${orderId} is cancelled. We are sending your refund.`,
+      actions: [{ type: 'refund', order_id: orderId }],
+      policyVersion: null,
+      audit: { actorType: 'code', actor: 'kill-test', action: 'cancel_order' },
+      cancel: { orderId, seenStatus: 'placed' },
+      refund: { orderId, state: 'ready', needsPerson: false, reason: 'kill test', language: 'english' },
+    };
+  },
 };
 
 const config = loadConfig();
 const module = AppModule.with(config);
-module.providers!.push({ provide: DECIDER, useValue: decide });
+module.providers!.push({ provide: DECIDER, useValue: decider });
 const app = await NestFactory.create(module, { logger: ['error'] });
 const db = app.get(Db);
 const payments = app.get(PaymentsClient);

@@ -38,7 +38,7 @@ export async function check(owner: Client, mockUrl: string, sent: string[]): Pro
 
   // 2. Each order: message, refund, customer news and audit.
   const { rows } = await owner.query(`
-    select o.order_id, o.total_bdt, m.state as message, m.reply, r.state, r.amount_bdt, r.note, r.provider_ref,
+    select o.order_id, o.total_bdt, o.status, m.state as message, m.reply, r.state, r.amount_bdt, r.note, r.provider_ref,
            (select count(*) from outbox x where x.order_id = o.order_id and x.kind = 'refund_confirmed')::int as told,
            (select count(*) from audit a where a.event_id = m.event_id and a.action = 'cancel_order')::int as audit_message,
            (select count(*) from audit a where a.order_id = o.order_id and a.action = 'refund_confirmed')::int as audit_confirmed,
@@ -54,6 +54,7 @@ export async function check(owner: Client, mockUrl: string, sent: string[]): Pro
     const wrong = (what: string) => violations.push(`${id}: ${what}`);
     const paid = list.filter((p) => p.tenant === 'bytekart' && p.order_id === id);
     if (r?.message !== 'done' || !r.reply) wrong(`the message is "${r?.message}", or has no reply`);
+    if (r?.status !== 'cancelled') wrong(`the order is "${r?.status}", not cancelled`);
     if (r?.audit_message !== 1) wrong(`${r?.audit_message} audit rows for the message, expected 1`);
 
     if (r?.state === 'confirmed') {
