@@ -1,7 +1,7 @@
 {
  "drafted_by": "@cf/google/gemma-4-26b-a4b-it, then corrected by Claude",
- "approved_by": null,
- "approved_at": null,
+ "approved_by": "Samiur",
+ "approved_at": "2026-12-25",
  "texts": {
   "order_status": {
    "bangla": "অর্ডার {order} ({item}): {status}।",
