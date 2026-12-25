@@ -13,7 +13,7 @@ const sessions = async () => (await s.owner.query('select * from staff_sessions'
 
 const PAGES = ['/staff', '/staff/outbox', '/staff/policies', '/staff/test-customers'];
 const CHANGES = [
-  '/staff/refunds/ORD-1/approve', '/staff/refunds/ORD-1/reject', '/staff/refunds/ORD-1/try-again', '/staff/refunds/ORD-1/settle',
+  '/staff/refunds/ORD-1/approve', '/staff/refunds/ORD-1/reject', '/staff/refunds/ORD-1/try-again', '/staff/refunds/ORD-1/settle', '/staff/tasks/7b0f3a52-0000-4000-8000-000000000000/received', '/staff/tasks/7b0f3a52-0000-4000-8000-000000000000/refuse',
   '/staff/tasks/7b0f3a52-0000-4000-8000-000000000000/done', '/staff/policies', '/staff/test-customers', '/staff/logout',
 ];
 

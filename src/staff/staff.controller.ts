@@ -6,9 +6,10 @@ import {
   cookieOptions, field, NOTICE_COOKIE, readCookie, sendPage, SESSION_COOKIE, type StaffRequest, type StaffResponse,
 } from './http.js';
 import { type Staff, StaffLogin } from './login.js';
-import { MAX_TEXT, type Notice, packNotice, policyNotice, type RefundAction, refundNotice, taskNotice, TOO_LONG, unpackNotice } from './notices.js';
+import { MAX_TEXT, type Notice, packNotice, policyNotice, type RefundAction, refundNotice, returnNotice, taskNotice, TOO_LONG, unpackNotice } from './notices.js';
 import { listPage, outboxPage, policiesPage, testCustomersPage } from './pages.js';
 import { PolicyAdmin } from './policy-admin.js';
+import { Returns } from './returns.js';
 import { StaffData } from './staff.data.js';
 import { TestCustomers } from './test-customers.js';
 
@@ -24,6 +25,7 @@ export class StaffController {
     @Inject(StaffLogin) private readonly login: StaffLogin,
     @Inject(StaffData) private readonly data: StaffData,
     @Inject(RefundActions) private readonly refunds: RefundActions,
+    @Inject(Returns) private readonly returns: Returns,
     @Inject(TestCustomers) private readonly testCustomers: TestCustomers,
     @Inject(PolicyAdmin) private readonly policies: PolicyAdmin,
     @Inject(CONFIG) private readonly config: Config,
@@ -60,6 +62,20 @@ export class StaffController {
   async done(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('id') id: string) {
     const { brand, username } = req.staff!;
     this.backToList(res, taskNotice(await this.data.finishTask(brand, id, username)));
+  }
+
+  @Post('tasks/:id/received')
+  async received(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('id') id: string) {
+    const { brand, username } = req.staff!;
+    this.backToList(res, returnNotice('received', await this.returns.receive(brand, id, username)));
+  }
+
+  @Post('tasks/:id/refuse')
+  async refuse(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('id') id: string) {
+    const { brand, username } = req.staff!;
+    const text = field(req, 'text');
+    if (text.length > MAX_TEXT) return this.backToList(res, TOO_LONG);
+    this.backToList(res, returnNotice('refuse', await this.returns.refuse(brand, id, username, text)));
   }
 
   @Get('outbox')

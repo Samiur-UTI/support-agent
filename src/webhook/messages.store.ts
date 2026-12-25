@@ -9,10 +9,16 @@ export interface SavedMessage {
   reply: string | null;
   actions: unknown[] | null;
   policy_version: number | null;
+  /** The day that version started, in Bangladesh. */
+  policy_start_date: string | null;
 }
 
 /** While this lasts, the request that saved the message owns it. After that, a restarted app may pick it up. */
 export const MESSAGE_LEASE_SECONDS = 30;
+
+const SELECT = `select state, reply, actions, policy_version, (
+  select to_char(p.starts_at at time zone 'Asia/Dhaka', 'YYYY-MM-DD') from policies p
+   where p.brand = messages.brand and p.version = messages.policy_version) as policy_start_date from messages`;
 
 @Injectable()
 export class MessagesStore {
@@ -29,10 +35,10 @@ export class MessagesStore {
          on conflict do nothing`,
         [m.brand, m.eventId, m.phone, m.seq, m.sentAt, m.text, hash, MESSAGE_LEASE_SECONDS],
       );
-      if (added.rowCount) return { isNew: true, state: 'received', reply: null, actions: null, policy_version: null };
+      if (added.rowCount) return { isNew: true, state: 'received', reply: null, actions: null, policy_version: null, policy_start_date: null };
 
       const { rows } = await tx.query<SavedMessage>(
-        `select state, reply, actions, policy_version from messages
+        `${SELECT}
           where brand = $1 and event_id = $2 and content_hash = $3`,
         [m.brand, m.eventId, hash],
       );
@@ -61,7 +67,7 @@ export class MessagesStore {
 
 async function read(tx: PoolClient, m: CustomerMessage): Promise<SavedMessage> {
   const row = (await tx.query<SavedMessage>(
-    'select state, reply, actions, policy_version from messages where brand = $1 and event_id = $2', [m.brand, m.eventId])).rows[0];
+    `${SELECT} where brand = $1 and event_id = $2`, [m.brand, m.eventId])).rows[0];
   if (!row) throw new Error('A saved message is gone');
   return row;
 }

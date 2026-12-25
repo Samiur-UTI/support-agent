@@ -1,3 +1,4 @@
+import type { Language } from '../refunds/refund.texts.js';
 import { html, type SafeHtml } from './html.js';
 import type { Staff } from './login.js';
 import { MAX_TEXT, type Notice, type RefundAction, STATE_WORDS, when } from './notices.js';
@@ -105,15 +106,17 @@ ${refundForms(staff, r)}
 
 const LANGUAGE_WORDS = { bangla: 'Bangla', banglish: 'Banglish', english: 'English' };
 
+const reasonLabel = (language: Language) => `Reason (the customer reads this, so write it kindly, in ${LANGUAGE_WORDS[language]})`;
+
 function refundForms(staff: Staff, r: RefundRow): SafeHtml {
   switch (r.state) {
     case 'awaiting_approval': return html`<div class="actions">
 ${refundForm(staff, r, 'approve', 'Approve')}
-${refundForm(staff, r, 'reject', 'Reject', `Reason (the customer reads this, so write it kindly, in ${LANGUAGE_WORDS[r.language]})`)}
+${refundForm(staff, r, 'reject', 'Reject', reasonLabel(r.language))}
 </div>`;
     case 'needs_review': return html`<div class="actions">
 ${refundForm(staff, r, 'try-again', 'Try again')}
-${refundForm(staff, r, 'reject', 'Reject', `Reason (the customer reads this, so write it kindly, in ${LANGUAGE_WORDS[r.language]})`)}
+${refundForm(staff, r, 'reject', 'Reject', reasonLabel(r.language))}
 ${refundForm(staff, r, 'settle', 'Settle by hand', 'How was the money paid?')}
 </div>`;
     // The worker still owns this refund, so a click here could only do harm.
@@ -142,8 +145,21 @@ ${fact('Total', t.total_bdt === null ? null : money(t.total_bdt))}
 ${fact('Opened on', when(t.created_at))}
 </dl>
 ${warnings(t)}
-<div class="actions"><form method="post" action="/staff/tasks/${t.id}/done">${csrf(staff)}<button class="main">Done</button></form></div>
+${t.is_open_return ? returnForms(staff, t)
+    : html`<div class="actions"><form method="post" action="/staff/tasks/${t.id}/done">${csrf(staff)}<button class="main">Done</button></form></div>`}
 </article>`;
+}
+
+/** No "Done" here: the customer waits for money or for a reason. */
+function returnForms(staff: Staff, t: TaskRow): SafeHtml {
+  return html`<div class="actions">
+<form method="post" action="/staff/tasks/${t.id}/received">${csrf(staff)}<button class="main">Received: item is here and in order</button></form>
+<form method="post" action="/staff/tasks/${t.id}/refuse">
+${csrf(staff)}
+<label for="refuse-${t.id}">${reasonLabel(t.language ?? 'english')}</label><input id="refuse-${t.id}" name="text" maxlength="${MAX_TEXT}" required>
+<button>Don’t accept</button>
+</form>
+</div>`;
 }
 
 export function outboxPage(staff: Staff, rows: OutboxRow[]): SafeHtml {
@@ -158,11 +174,11 @@ ${rows.length ? rows.map((m) => html`<article class="card">
 
 export function testCustomersPage(staff: Staff, customers: TestCustomer[]): SafeHtml {
   return page('Test customers', html`
-<p>Makes a new phone number with three orders of today. Use the number as “from” in a webhook message.</p>
+<p>Makes a new phone number with four orders of today. One is delivered, so you can try a return. Use the number as “from” in a webhook message.</p>
 <form method="post" action="/staff/test-customers">${csrf(staff)}<button class="main">New test customer</button></form>
 ${customers.map((c) => html`<article class="card">
 <h3>${c.phone}</h3>
-<ul>${c.orders.map((o) => html`<li>${o.order_id}: ${o.item}, ${money(o.total_bdt)}, ${o.payment === 'COD' ? 'cash on delivery' : `paid by ${o.payment}`}</li>`)}</ul>
+<ul>${c.orders.map((o) => html`<li>${o.order_id}: ${o.item}, ${money(o.total_bdt)}, ${o.payment === 'COD' ? 'cash on delivery' : `paid by ${o.payment}`}${o.status === 'delivered' && ', delivered'}</li>`)}</ul>
 <p>Made by ${c.actor} on ${when(c.at)}</p>
 </article>`)}`, staff);
 }

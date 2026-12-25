@@ -92,7 +92,7 @@ test('every phone format in the client file becomes the same number', () => {
 test('a new message is saved first, and the holding reply promises nothing', async () => {
   const res = await send({ ...E01, from: '01711-000001' });
   expect(res.status).toBe(202);
-  expect(res.body).toEqual({ event_id: 'e01', status: 'received', reply: expect.stringContaining('message'), actions: [], policy_version: null });
+  expect(res.body).toEqual({ event_id: 'e01', status: 'received', reply: expect.stringContaining('message'), actions: [], policy_version: null, policy_start_date: null });
   const [row] = await saved();
   expect(row).toMatchObject({ brand: 'aurora', phone: '+8801711000001', seq: '1', state: 'received', reply: null, text: E01.text });
   expect(row.next_at.getTime()).toBeGreaterThan(Date.now()); // still ours, so pickup leaves it alone
@@ -108,9 +108,9 @@ describe('the same event again', () => {
 
   test('returns the stored answer once there is one', async () => {
     await send(E01);
-    await owner.query(`update messages set state = 'done', reply = 'Final', actions = '[{"type":"x"}]', policy_version = 2`);
+    await owner.query(`update messages set state = 'done', reply = 'Final', actions = '[{"type":"x"}]', policy_version = 2`); // Aurora's notice of 15 November
     expect(await send(E01)).toEqual({
-      status: 200, body: { event_id: 'e01', status: 'done', reply: 'Final', actions: [{ type: 'x' }], policy_version: 2 },
+      status: 200, body: { event_id: 'e01', status: 'done', reply: 'Final', actions: [{ type: 'x' }], policy_version: 2, policy_start_date: '2026-11-15' },
     });
   });
 

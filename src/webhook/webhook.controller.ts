@@ -76,6 +76,7 @@ export class WebhookController {
       reply: done ? answer.reply : holdingReply(read.message.text),
       actions: answer.actions ?? [],
       policy_version: answer.policy_version,
+      policy_start_date: answer.policy_start_date,
     };
   }
 

@@ -48,7 +48,7 @@ const send = async (eventId = 'e1', from = '+8801711000001') => {
   return { status: res.status, body: (await res.json()) as any };
 };
 const rows = async (table: string) => (await owner.query(`select * from ${table}`)).rows;
-const DONE = { status: 200, body: { event_id: 'e1', status: 'done', reply: 'Answer to e1', actions: [{ type: 'status' }], policy_version: 1 } };
+const DONE = { status: 200, body: { event_id: 'e1', status: 'done', reply: 'Answer to e1', actions: [{ type: 'status' }], policy_version: 1, policy_start_date: '2026-03-01' } };
 
 test('a quick answer comes back at once, and nothing goes to the outbox', async () => {
   expect(await send()).toEqual(DONE);

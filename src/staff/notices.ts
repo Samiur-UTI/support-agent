@@ -1,5 +1,6 @@
 import type { ActionResult } from '../refunds/refund.actions.js';
 import type { RefundState } from '../refunds/refund.records.js';
+import type { ReturnResult } from './returns.js';
 import { type AddResult, MAX_CHANGES } from './policy-admin.js';
 
 /** One sentence at the top of the list after a click. */
@@ -61,12 +62,27 @@ export function refundNotice(action: RefundAction, orderId: string, result: Acti
   }
 }
 
-export type TaskResult = { ok: true } | { ok: false; first: { by: string; at: Date } | null };
+export type TaskResult = { ok: true } | { ok: false; first: { by: string; at: Date } | null } | { ok: false; why: 'open_return' };
 
 export function taskNotice(result: TaskResult): Notice {
   if (result.ok) return { good: true, text: 'The task is marked as done.' };
+  if ('why' in result) return { good: false, text: 'Nothing changed. The customer waits for money here: use “Received” or “Don’t accept”.' };
   if (!result.first) return { good: false, text: 'Nothing changed. Your shop has no such task.' };
   return { good: false, text: `Nothing changed. ${result.first.by} was first and marked this task as done on ${when(result.first.at)}.` };
+}
+
+export function returnNotice(action: 'received' | 'refuse', result: ReturnResult): Notice {
+  if (result.ok) {
+    if (action === 'refuse') return { good: true, text: 'The return is not accepted. No money will be sent, and the customer is told your reason.' };
+    return { good: true, text: 'waitsForApproval' in result && result.waitsForApproval
+      ? 'The item is marked as received. The refund is large, so it now waits for approval in the list above.'
+      : 'The item is marked as received. The system will send the refund now.' };
+  }
+  if ('why' in result) {
+    if (result.why === 'text_missing') return { good: false, text: 'Nothing changed. Write a reason.' };
+    if (result.why === 'no_open_return') return { good: false, text: 'Nothing changed. This order already has a refund, or it can’t be returned. Look at the order first.' };
+  }
+  return taskNotice(result as TaskResult);
 }
 
 export const TOO_LONG: Notice = { good: false, text: `Nothing changed. Keep the text under ${MAX_TEXT} characters.` };

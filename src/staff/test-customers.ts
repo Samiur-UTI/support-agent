@@ -3,17 +3,17 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Db } from '../db/db.js';
 import { writeAudit } from '../refunds/refund.records.js';
 
-export interface TestOrder { order_id: string; item: string; total_bdt: number; payment: string }
+export interface TestOrder { order_id: string; item: string; total_bdt: number; payment: string; status?: string }
 export interface TestCustomer { phone: string; at: Date; actor: string; orders: TestOrder[] }
 
 /** Items from each shop's own file. No saree: Aurora's sarees follow other return rules in December. */
-const ITEMS: Record<string, [string, string, string]> = {
-  aurora: ['Cotton kurti', 'Denim jacket', 'Cotton kurti'],
-  bytekart: ['Wireless earbuds', '27-inch monitor', 'Power bank'],
-  greenleaf: ['Honey 500g', 'Chinigura rice 5kg', 'Mustard oil 1L'],
+const ITEMS: Record<string, [string, string, string, string]> = {
+  aurora: ['Cotton kurti', 'Denim jacket', 'Cotton kurti', 'Cotton kurti'],
+  bytekart: ['Wireless earbuds', '27-inch monitor', 'Power bank', 'Power bank'],
+  greenleaf: ['Honey 500g', 'Chinigura rice 5kg', 'Mustard oil 1L', 'Honey 500g'],
 };
 
-/** A fresh customer with three orders of today, so anyone can try a cancel or a refund without touching a real order. */
+/** A fresh customer with four orders of today, so anyone can try a cancel, a refund or a return without touching a real order. */
 @Injectable()
 export class TestCustomers {
   constructor(@Inject(Db) private readonly db: Db) {}
@@ -35,17 +35,18 @@ export class TestCustomers {
         `select 1 from orders where brand = $1 and phone = $2 union all select 1 from messages where brand = $1 and phone = $2`,
         [brand, candidate])).rowCount === 0);
       const first = randomInt(1_000_000, 9_000_000); // the client's own IDs have four digits
-      const [small, large, cash] = ITEMS[brand]!;
+      const [small, large, cash, delivered] = ITEMS[brand]!;
       const orders: TestOrder[] = [
         { order_id: `ORD-${first}`, item: small, total_bdt: 1_600, payment: 'bKash' },
         { order_id: `ORD-${first + 1}`, item: large, total_bdt: 6_800, payment: 'bKash' },
         { order_id: `ORD-${first + 2}`, item: cash, total_bdt: 950, payment: 'COD' },
+        { order_id: `ORD-${first + 3}`, item: delivered, total_bdt: 1_450, payment: 'bKash', status: 'delivered' },
       ];
       for (const o of orders) {
         await tx.query(`
           insert into orders (brand, order_id, phone, item, qty, total_bdt, order_date, status, payment, raw)
-          values ($1, $2, $3, $4, 1, $5, (now() at time zone 'Asia/Dhaka')::date, 'placed', $6, $7)`,
-        [brand, o.order_id, phone, o.item, o.total_bdt, o.payment, JSON.stringify({ made_by: 'new test customer' })]);
+          values ($1, $2, $3, $4, 1, $5, (now() at time zone 'Asia/Dhaka')::date, $6, $7, $8)`,
+        [brand, o.order_id, phone, o.item, o.total_bdt, o.status ?? 'placed', o.payment, JSON.stringify({ made_by: 'new test customer' })]);
       }
       await writeAudit(tx, { brand, phone, actorType: 'staff', actor: username, action: 'test_customer_created', inputs: { orders } });
     });
