@@ -5,7 +5,7 @@ migration job to one digest. The payment mock and Postgres stay as they are.
 
 ## A release
 Every push to `main` runs `.github/workflows/ci.yml`:
-1. **test, secrets, evaluate** must all pass. `evaluate` starts the app and sends it the messages in `eval/cases.json`.
+1. **test, secrets, evaluate** must all pass. `evaluate` runs the 30 cases in `eval/cases.ts` against the compiled app, with recorded answers of the real model, and checks that the app starts.
 2. **image** builds the image and writes its digest in the run's summary. Keep it: a rollback needs it.
 3. **release** runs `scripts/release.mjs`: make a plan, check it, apply it, then wait until `/health` names
    the new digest and `/health/payments` reaches the provider. "Applied" alone is not "live".

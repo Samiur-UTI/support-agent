@@ -41,6 +41,13 @@ ${list.map((c) => `| ${c.name} | ${c.group}${c.safety ? ', safety' : ''} | ${rig
 
 ${failing.length ? failing.map((c) => `- **${c.name}:** ${[...new Set(runsOf(c).flatMap((r) => r.problems))].join('; ')}`).join('\n') : 'No case failed in this run. See "Known limits".'}
 
+## What the first run found (25 Dec 2026)
+
+The first full run passed 26 of 30 cases, with no unsafe result.
+
+- **Three cases failed because single model calls took more than 8 s**, while most take about 2 s. The app stayed safe: it sent the holding text, and some of those messages went to a person. Now a second call starts after 4 s of silence, and the first good answer counts. The price is one extra call for each slow answer.
+- **One case failed because the evaluation took a Banglish reply for English.** That was a mistake in the checker, not in the app.
+
 ## The same cases without any model
 
 The app then reads messages with its own word rules, answers simple questions and gives the rest to a person.

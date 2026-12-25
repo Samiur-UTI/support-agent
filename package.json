@@ -12,7 +12,7 @@
     "orders:report": "npm run build && node dist/orders/report.main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "eval": "node eval/run.ts",
+    "eval": "npm run build && node eval/run.ts",
     "model:record": "npm run build && node eval/record.ts",
     "live": "node eval/live.ts",
     "test:kill": "npm run build && node test/kill/run.ts",

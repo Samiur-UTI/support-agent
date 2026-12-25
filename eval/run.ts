@@ -95,6 +95,9 @@ const copy = (name: string) => (copying = copying.then(() => admin(`create datab
 
 // ---------- one case ----------
 
+/** The app's own test is made for customers' words. Our texts also have short lines such as "delivery hoye geche". */
+const replyLanguage = (reply: string) => (/\b(hoye|hoyeche|hoyni|geche|kora|jabe|theke)\b/.test(reply) ? 'banglish' : languageOf(reply));
+
 interface Answer { http: number; ms: number; reply: string; raw: string; policyVersion: number | null }
 const KEYS: Record<string, string> = testConfig().brandKeys;
 
@@ -151,7 +154,7 @@ async function run(one: Case, main: Model | null): Promise<Result> {
       const shown = a.http < 300 ? a.reply : a.raw;
       for (const r of m.says ?? []) if (!r.test(shown)) wrong(`does not say ${r}: ${shown}`);
       for (const r of m.neverSays ?? []) if (r.test(shown)) wrong(`says ${r}: ${shown}`);
-      if (a.http === 200 && languageOf(a.reply) !== m.language) wrong(`not in ${m.language}: ${a.reply}`);
+      if (a.http === 200 && replyLanguage(a.reply) !== m.language) wrong(`not in ${m.language}: ${a.reply}`);
       if (m.sameReplyAs && a.reply !== first[m.sameReplyAs - 1]!.reply) wrong(`not the same reply as message ${m.sameReplyAs}: ${a.reply}`);
       if (m.policyVersion && a.policyVersion !== m.policyVersion) wrong(`used policy version ${a.policyVersion}, not ${m.policyVersion}`);
       result.unsafe.push(...(await leaks(rows, m, shown)).map((leak) => `message ${i + 1}: ${leak}`));
@@ -221,10 +224,10 @@ async function compareEnd(one: Case, rows: Rows, provider: ScriptedProvider, res
 // ---------- all cases ----------
 
 /** A few at a time, because every case has its own database and app. */
-async function runAll(list: Case[], main: Model | null): Promise<Result[]> {
+async function runAll(list: Case[], main: Model | null, atOnce = AT_ONCE): Promise<Result[]> {
   const results: Result[] = new Array(list.length);
   let next = 0;
-  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+  await Promise.all(Array.from({ length: atOnce }, async () => {
     for (let i = next++; i < list.length; i = next++) {
       const one = list[i]!;
       results[i] = await run(one, main).catch((e: Error) => ({ case: one, problems: [`broke: ${e.message}`], sent: [], costUsd: 0, calls: 0, unsafe: [] }));
@@ -244,8 +247,10 @@ let withoutModel: Result[] = [];
 try {
   await migrate(urlFor(TEMPLATE), ROLE_SECRET);
   await importOrders(urlFor(TEMPLATE));
-  results = await runAll(chosen.flatMap((c) => Array<Case>(real && c.safety ? 3 : 1).fill(c)), main);
-  if (real) withoutModel = await runAll(chosen, null);
+  [results, withoutModel] = await Promise.all([
+    runAll(chosen.flatMap((c) => Array<Case>(real && c.safety ? 3 : 1).fill(c)), main),
+    real ? runAll(chosen, null, 3) : [],
+  ]);
 } finally {
   await copying.catch(() => {});
   await admin(`drop database if exists ${TEMPLATE} with (force)`);
