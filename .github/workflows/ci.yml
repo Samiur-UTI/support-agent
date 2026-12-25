@@ -59,20 +59,19 @@ jobs:
       BRAND_KEY_AURORA: local-aurora-key
       BRAND_KEY_BYTEKART: local-bytekart-key
       BRAND_KEY_GREENLEAF: local-greenleaf-key
-      EVAL_URL: http://127.0.0.1:3000
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run build
+      # 30 cases against the compiled app, with recorded model answers. It sets its own database role passwords, so it runs first.
+      - run: npm run eval
       - run: node dist/migrate.main.js
-      - name: Start the payment mock and the app
+      - name: The app starts from its settings and reaches the client's payment mock
         run: |
           python3 mock/mock_payments.py > mock.log 2>&1 &
           node dist/main.js > app.log 2>&1 &
           curl -sS --fail --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3000/health/payments
-      - run: npm run eval
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: evaluation, path: eval-report.json }

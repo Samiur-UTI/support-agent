@@ -139,6 +139,27 @@ describe('the reader when the model has problems', () => {
     ask.mockRejectedValueOnce(new Error('the model answered 500'));
     expect((await reader.read(message())).model).toBe('m');
   });
+  test('one slow call: a second one starts beside it, the first answer counts, and the slow call is ended', async () => {
+    reader.timings.slowMs = 10;
+    let ended = false;
+    ask.mockImplementationOnce((_s, _u, signal) => new Promise((_, no) => signal.addEventListener('abort', () => { ended = true; no(signal.reason); })));
+    expect((await reader.read(message())).model).toBe('m');
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(ended).toBe(true);
+  });
+  test('a slow call that still answers first is used, and there are never more than two calls', async () => {
+    reader.timings.slowMs = 10;
+    ask.mockImplementationOnce(() => new Promise((r) => setTimeout(() => r({ text: JSON.stringify(GOOD), costUsd: 0.5 }), 30)))
+      .mockImplementation((_s, _u, signal) => new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason))));
+    expect(await reader.read(message())).toMatchObject({ model: 'm', costUsd: 0.5 });
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+  test('a quick answer needs only one call', async () => {
+    reader.timings.slowMs = 10;
+    await reader.read(message());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
   test('two failures, an empty answer or a bad form: rules mode, and the reason is kept', async () => {
     ask.mockRejectedValue(new Error('the model answered 429'));
     expect(await reader.read(message())).toMatchObject({ model: RULES_MODE, form: { rules_mode_because: 'the model answered 429' } });

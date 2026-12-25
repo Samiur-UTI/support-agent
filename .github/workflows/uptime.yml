@@ -1,0 +1,19 @@
+name: uptime
+# GitHub sends an email when a scheduled run fails. It can start some minutes late, so this is an alarm, not a stopwatch.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: { group: uptime, cancel-in-progress: false }
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/uptime.sh https://app-production-197f7c8e.up.railway.app

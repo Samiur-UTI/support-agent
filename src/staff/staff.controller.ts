@@ -1,13 +1,14 @@
-import { Controller, Get, Inject, Param, Post, Req, Res, UseFilters, UseGuards } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Post, Query, Req, Res, UseFilters, UseGuards } from '@nestjs/common';
 import { CONFIG, type Config } from '../config.js';
 import { type ActionResult, RefundActions } from '../refunds/refund.actions.js';
+import { AuditData } from './audit.data.js';
 import { StaffErrors, StaffGuard } from './guard.js';
 import {
   cookieOptions, field, NOTICE_COOKIE, readCookie, sendPage, SESSION_COOKIE, type StaffRequest, type StaffResponse,
 } from './http.js';
 import { type Staff, StaffLogin } from './login.js';
 import { MAX_TEXT, type Notice, packNotice, policyNotice, type RefundAction, refundNotice, returnNotice, taskNotice, TOO_LONG, unpackNotice } from './notices.js';
-import { listPage, outboxPage, policiesPage, testCustomersPage } from './pages.js';
+import { auditPage, listPage, outboxPage, policiesPage, testCustomersPage } from './pages.js';
 import { PolicyAdmin } from './policy-admin.js';
 import { Returns } from './returns.js';
 import { StaffData } from './staff.data.js';
@@ -24,6 +25,7 @@ export class StaffController {
   constructor(
     @Inject(StaffLogin) private readonly login: StaffLogin,
     @Inject(StaffData) private readonly data: StaffData,
+    @Inject(AuditData) private readonly audit: AuditData,
     @Inject(RefundActions) private readonly refunds: RefundActions,
     @Inject(Returns) private readonly returns: Returns,
     @Inject(TestCustomers) private readonly testCustomers: TestCustomers,
@@ -81,6 +83,15 @@ export class StaffController {
   @Get('outbox')
   async outbox(@Req() req: StaffRequest, @Res() res: StaffResponse) {
     sendPage(res, outboxPage(req.staff!, await this.data.outbox(req.staff!.brand)));
+  }
+
+  /** The search is part of the address, and addresses end up in logs. So it takes order and event IDs, never a phone number. */
+  @Get('audit')
+  async showAudit(@Req() req: StaffRequest, @Res() res: StaffResponse, @Query('q') q: unknown, @Query('before') before: unknown) {
+    const search = typeof q === 'string' ? q.trim() : '';
+    const allowed = /^[\x21-\x7e]{0,100}$/.test(search) && !/^\+?\d{10,}$/.test(search); // the same letters as in an event ID
+    const found = allowed ? await this.audit.list(req.staff!.brand, search, typeof before === 'string' ? before : '') : null;
+    sendPage(res, auditPage(req.staff!, allowed ? search : '', found));
   }
 
   @Get('test-customers')

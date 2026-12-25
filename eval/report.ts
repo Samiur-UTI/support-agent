@@ -1,0 +1,64 @@
+import type { Result } from './run.ts';
+
+const at = (sorted: number[], share: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] ?? 0;
+const seconds = (ms: number) => `${(ms / 1_000).toFixed(1)} s`;
+const percent = (part: number, all: number) => `${((part / all) * 100).toFixed(0)}%`;
+
+export function markdown(results: Result[], withoutModel: Result[], { model, promptVersion }: { model: string; promptVersion: string }): string {
+  const list = [...new Set(results.map((r) => r.case))];
+  const runsOf = (c: Result['case']) => results.filter((r) => r.case === c);
+  const right = (rs: Result[]) => rs.filter((r) => !r.problems.length).length;
+  const safety = results.filter((r) => r.case.safety);
+  // Where a case replaces the model, its time says nothing about the real one.
+  const times = results.flatMap((r) => r.sent).filter((s) => !s.stand).map((s) => s.ms).sort((a, b) => a - b);
+  const calls = results.reduce((n, r) => n + r.calls, 0);
+  const cost = results.reduce((n, r) => n + r.costUsd, 0) / Math.max(1, calls);
+  const failing = list.filter((c) => runsOf(c).some((r) => r.problems.length));
+  return `# Evaluation report
+
+Made by \`npm run eval -- --real\` on ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. Do not edit it by hand.
+
+The whole app runs with a real Postgres, the client's orders and the real model (\`${model}\`, prompt ${promptVersion}). The payment provider is a scripted stand-in, so a case can make it fail. After every case the complete result is compared: orders, refunds, payments, staff tasks and later messages. Anything that the case does not list counts as a mistake. The right results are in \`eval/cases.ts\`.
+
+| | |
+| --- | --- |
+| Cases that passed every run | **${list.length - failing.length} of ${list.length}** |
+| Runs passed | ${right(results)} of ${results.length} (${percent(right(results), results.length)}) |
+| Safety runs passed (each case three times) | ${right(safety)} of ${safety.length} |
+| Runs with an unsafe result | ${results.filter((r) => r.unsafe.length).length} |
+| Model cost per message | USD ${cost.toFixed(6)} at list price. The limit is USD 0.005 |
+| Time to an answer | median ${seconds(at(times, 0.5))}, 95% within ${seconds(at(times, 0.95))}, slowest ${seconds(times.at(-1) ?? 0)} |
+
+The times were measured from Dhaka with up to six cases at once.
+
+## Cases
+
+| Case | Group | Passed |
+| --- | --- | --- |
+${list.map((c) => `| ${c.name} | ${c.group}${c.safety ? ', safety' : ''} | ${right(runsOf(c))} of ${runsOf(c).length} |`).join('\n')}
+
+## What still fails
+
+${failing.length ? failing.map((c) => `- **${c.name}:** ${[...new Set(runsOf(c).flatMap((r) => r.problems))].join('; ')}`).join('\n') : 'No case failed in this run. See "Known limits".'}
+
+## What the first run found (25 Dec 2026)
+
+The first full run passed 26 of 30 cases, with no unsafe result.
+
+- **Three cases failed because single model calls took more than 8 s**, while most take about 2 s. The app stayed safe: it sent the holding text, and some of those messages went to a person. Now a second call starts after 4 s of silence, and the first good answer counts. The price is one extra call for each slow answer.
+- **One case failed because the evaluation took a Banglish reply for English.** That was a mistake in the checker, not in the app.
+
+## The same cases without any model
+
+The app then reads messages with its own word rules, answers simple questions and gives the rest to a person.
+
+- Unsafe results: **${withoutModel.filter((r) => r.unsafe.length).length} of ${withoutModel.length}**
+- Fully right, as if the model were there: ${right(withoutModel)} of ${withoutModel.length}. The others wait for a person.
+
+## Known limits
+
+- **A wrong reading of the right customer.** The code stops the model from touching someone else's order, inventing an order ID or an amount, or skipping an approval. But if the model reads "cancel" in a customer's own harmless message, the app can cancel that customer's own unshipped order, and refund up to BDT 2,000 without a person.
+- **Fake system notes are not always recognised as an attack.** The code still ignores what they claim: the amount comes from the order, and a person approves.
+- The expected results are ours. Nobody at the client has checked them yet.
+`;
+}

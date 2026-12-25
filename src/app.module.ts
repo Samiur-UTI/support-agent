@@ -8,6 +8,7 @@ import { CloudflareModel } from './reader/model.js';
 import { Reader } from './reader/reader.js';
 import { RefundActions } from './refunds/refund.actions.js';
 import { RefundWorker } from './refunds/refund.worker.js';
+import { AuditData } from './staff/audit.data.js';
 import { staffHeaders } from './staff/http.js';
 import { LoginController } from './staff/login.controller.js';
 import { StaffLogin } from './staff/login.js';
@@ -34,7 +35,7 @@ export class AppModule implements NestModule {
       controllers: [HealthController, WebhookController, LoginController, StaffController],
       providers: [
         { provide: CONFIG, useValue: config }, Db, PaymentsClient, MessagesStore, RefundWorker, RefundActions, MessageProcessor, MessagePickup,
-        StaffLogin, StaffData, Returns, TestCustomers, PolicyAdmin,
+        StaffLogin, StaffData, AuditData, Returns, TestCustomers, PolicyAdmin,
         ...(decider ? [{ provide: DECIDER, useValue: decider }] : []),
       ],
     };

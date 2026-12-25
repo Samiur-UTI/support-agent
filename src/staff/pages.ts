@@ -4,6 +4,7 @@ import type { Staff } from './login.js';
 import { MAX_TEXT, type Notice, type RefundAction, STATE_WORDS, when } from './notices.js';
 import { SETTING_NAMES } from '../policy/settings.js';
 import { MAX_CHANGES, type PolicyRow } from './policy-admin.js';
+import type { AuditPage, AuditRow } from './audit.data.js';
 import type { OrderFacts, OutboxRow, RefundRow, TaskRow } from './staff.data.js';
 import type { TestCustomer } from './test-customers.js';
 
@@ -31,7 +32,7 @@ function page(title: string, body: SafeHtml, staff?: Staff): SafeHtml {
 <body>
 ${staff && html`<header>
 <strong>${BRAND_NAMES[staff.brand] ?? staff.brand}</strong>
-<nav><a href="/staff">To do</a> <a href="/staff/outbox">Messages sent</a> <a href="/staff/policies">Policies</a> <a href="/staff/test-customers">Test customers</a></nav>
+<nav><a href="/staff">To do</a> <a href="/staff/outbox">Messages sent</a> <a href="/staff/audit">History</a> <a href="/staff/policies">Policies</a> <a href="/staff/test-customers">Test customers</a></nav>
 <form method="post" action="/staff/logout">${csrf(staff)}<span>${staff.username}</span> <button>Log out</button></form>
 </header>`}
 <main>
@@ -100,9 +101,20 @@ ${fact('Asked on', when(r.created_at))}
 ${fact('Approved by', r.approved_by)}
 </dl>
 ${warnings(r)}
+${laterMessages(r)}
+${historyLink(r.order_id)}
 ${refundForms(staff, r)}
 </article>`;
 }
+
+/** The customer may have changed their mind since. Whoever decides about money has to see that. */
+function laterMessages(r: RefundRow): SafeHtml | null {
+  if (!r.later.length) return null;
+  return html`<p class="warn">The customer wrote again after this${r.later_count > r.later.length && html`. Here are the last ${r.later.length} of ${r.later_count} messages`}:</p>
+${r.later.map((m) => html`<blockquote>${m.text}<br><small>${when(new Date(m.at))}</small></blockquote>`)}`;
+}
+
+const historyLink = (id: string | null) => id && html`<p><a href="/staff/audit?q=${encodeURIComponent(id)}">Who decided what: history of ${id}</a></p>`;
 
 const LANGUAGE_WORDS = { bangla: 'Bangla', banglish: 'Banglish', english: 'English' };
 
@@ -145,6 +157,7 @@ ${fact('Total', t.total_bdt === null ? null : money(t.total_bdt))}
 ${fact('Opened on', when(t.created_at))}
 </dl>
 ${warnings(t)}
+${historyLink(t.order_id ?? t.event_id)}
 ${t.is_open_return ? returnForms(staff, t)
     : html`<div class="actions"><form method="post" action="/staff/tasks/${t.id}/done">${csrf(staff)}<button class="main">Done</button></form></div>`}
 </article>`;
@@ -170,6 +183,52 @@ ${rows.length ? rows.map((m) => html`<article class="card">
 <blockquote>${m.body}</blockquote>
 <dl>${fact('Order', m.order_id)}${fact('Kind', m.kind.replaceAll('_', ' '))}${fact('Sent on', when(m.created_at))}</dl>
 </article>`) : html`<p>No message yet.</p>`}`, staff);
+}
+
+/** Actions as they are saved in the audit. An unknown one is shown as it is. */
+const ACTION_WORDS: Record<string, string> = {
+  answer: 'Answered', to_person: 'Gave it to a person', cancel: 'Cancelled the order', address_change: 'Changed the address',
+  refund_request: 'Opened a refund request', refund_pause: 'Stopped the refund: the customer changed their mind', gave_up: 'Could not answer, so a person got it',
+  refund_approved: 'Approved the refund', refund_rejected: 'Rejected the refund', refund_retried: 'Sent the refund again', refund_settled_by_hand: 'Settled the refund by hand',
+  refund_paused: 'Paused the refund', refund_confirmed: 'The refund is confirmed', refund_needs_review: 'The refund needs a person',
+  task_done: 'Closed a task', policy_added: 'Added a policy version', test_customer_created: 'Made a test customer',
+};
+
+function whoDid({ actor_type: type, actor }: AuditRow): string {
+  if (type === 'staff') return `${actor} (staff)`;
+  if (type === 'worker') return 'the system (refund worker)';
+  return actor === 'rules mode' ? 'the system (word rules, no AI model)' : `the system (${actor})`;
+}
+
+/** `found` is empty when the search was something we don't look up, such as a phone number. */
+export function auditPage(staff: Staff, search: string, found: AuditPage | null): SafeHtml {
+  return page('History', html`
+<p>Who or what decided, when, and with which facts. Newest first. Neither staff nor the app can change or delete these entries.</p>
+<form method="get" action="/staff/audit" class="card">
+<label for="q">Order ID or event ID</label>
+<input id="q" name="q" value="${search}" maxlength="100" autocapitalize="none" spellcheck="false">
+<button class="main">Search</button>
+</form>
+${!found ? notice({ good: false, text: 'Search for an order ID or an event ID. Phone numbers are not allowed here, because the search is part of the web address.' })
+    : found.rows.length ? found.rows.map(auditCard) : html`<p>Nothing found.</p>`}
+${found?.older && html`<p><a href="/staff/audit?q=${encodeURIComponent(search)}&amp;before=${found.older}">Older entries</a></p>`}`, staff);
+}
+
+function auditCard(a: AuditRow): SafeHtml {
+  const policy = a.policy_version && `version ${a.policy_version}${a.policy_starts_at ? `, from ${when(a.policy_starts_at)}` : ''}`;
+  return html`<article class="card">
+<h3>${ACTION_WORDS[a.action] ?? a.action.replaceAll('_', ' ')}${a.order_id && `: ${a.order_id}`}</h3>
+<p class="state">${when(a.at)}, by ${whoDid(a)}</p>
+<dl>
+${fact('Customer', a.phone)}
+${fact('Event', a.event_id)}
+${fact('Policy', policy || null)}
+${fact('Read by', a.model === 'rules' ? null : a.model && `${a.model}${a.prompt_version ? `, prompt ${a.prompt_version}` : ''}`)}
+</dl>
+${a.text && html`<p>The customer wrote:</p><blockquote>${a.text}</blockquote>`}
+${a.reply && html`<p>We answered:</p><blockquote>${a.reply}</blockquote>`}
+<details><summary>All facts it was based on</summary><pre>${JSON.stringify(a.inputs, null, 2)}</pre></details>
+</article>`;
 }
 
 export function testCustomersPage(staff: Staff, customers: TestCustomer[]): SafeHtml {

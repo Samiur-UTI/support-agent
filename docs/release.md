@@ -5,7 +5,7 @@ migration job to one digest. The payment mock and Postgres stay as they are.
 
 ## A release
 Every push to `main` runs `.github/workflows/ci.yml`:
-1. **test, secrets, evaluate** must all pass. `evaluate` starts the app and sends it the messages in `eval/cases.json`.
+1. **test, secrets, evaluate** must all pass. `evaluate` runs the 30 cases in `eval/cases.ts` against the compiled app, with recorded answers of the real model, and checks that the app starts.
 2. **image** builds the image and writes its digest in the run's summary. Keep it: a rollback needs it.
 3. **release** runs `scripts/release.mjs`: make a plan, check it, apply it, then wait until `/health` names
    the new digest and `/health/payments` reaches the provider. "Applied" alone is not "live".
@@ -39,3 +39,9 @@ Then **revert the bad commit on `main`**. Otherwise the next push builds it agai
 - **Rollback:** from `sha256:5fd27438...` to `sha256:54597b9d...` in 25 s, then forward again in 36 s. `/health` was asked about
   once a second, and all 83 answers were 200. The payment mock and PostgreSQL were not restarted.
 - Both were run by hand with `scripts/release.mjs`. The release job and the rollback workflow need `RAILWAY_TOKEN`.
+
+## Is it still up?
+
+`.github/workflows/uptime.yml` runs `scripts/uptime.sh` about every 15 minutes. It asks whether the app answers, reaches its database, and reaches a payment provider that still has its records. Each question is tried four times over about a minute. If one still fails, the run fails and GitHub sends an email. GitHub may start it late, so an outage can last 20 minutes or more before anyone hears of it.
+
+By hand: `bash scripts/uptime.sh https://the-app`

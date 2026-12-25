@@ -11,7 +11,7 @@ export class Reader {
    * Tests make these shorter. After 8 s the customer gets a holding text, and a later answer follows by outbox.
    * With 70 calls at once the slowest took almost 10 s. A right answer after 10 s is better than work for a person.
    */
-  readonly timings = { totalMs: 12_000, retryAfterMs: 300, pauseMs: 30_000 };
+  readonly timings = { totalMs: 12_000, retryAfterMs: 300, slowMs: 4_000, pauseMs: 30_000 };
   private failures = 0;
   private pausedUntil = 0;
 
@@ -43,16 +43,28 @@ export class Reader {
     return { form: { ...form }, model: this.model.name, promptVersion: PROMPT_VERSION, latencyMs: Date.now() - started, costUsd: answer.costUsd };
   };
 
-  /** One quick second try, because a single 429 or 500 is common. Both tries share one time limit. */
+  /**
+   * At most two calls, and the first good answer counts. The second starts soon after an error, because a single 429 or 500
+   * is common, or after 4 s of silence: most answers take 2 s, so a slow call is often stuck. Both share one time limit.
+   */
   private async ask(model: Model, user: string) {
-    const signal = AbortSignal.timeout(this.timings.totalMs);
+    const limit = AbortSignal.timeout(this.timings.totalMs);
+    const answered = new AbortController();
+    const signal = AbortSignal.any([limit, answered.signal]);
+    const first = model.ask(PROMPT, user, signal);
+    const failed = new Promise<void>((r) => { first.catch(() => setTimeout(r, this.timings.retryAfterMs)); });
+    const second = Promise.race([failed, sleep(this.timings.slowMs)]).then(() => {
+      signal.throwIfAborted(); // answered already, or out of time
+      return model.ask(PROMPT, user, signal);
+    });
     try {
-      return await model.ask(PROMPT, user, signal);
+      return await Promise.any([first, second]);
     } catch (e) {
-      if (signal.aborted) throw signal.reason;
-      await new Promise((r) => setTimeout(r, this.timings.retryAfterMs));
-      return await model.ask(PROMPT, user, signal);
+      throw limit.aborted ? limit.reason : (e as AggregateError).errors.at(-1);
+    } finally {
+      answered.abort(); // nobody needs the slower call any more
     }
   }
 }
+const sleep = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms).unref(); });
 const FAILURES_BEFORE_PAUSE = 3;

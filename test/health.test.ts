@@ -3,8 +3,9 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { Db } from '../src/db/db.js';
 import { testConfig } from './support/config.js';
 import { PaymentsClient } from '../src/payments/payments.client.js';
 
@@ -87,4 +88,13 @@ test('refuses blank filters and bad amounts before calling the provider', async 
     await expect(client.pay('aurora', 'ORD-1', amount, 'k')).rejects.toThrow();
   }
   expect(posts).toHaveLength(0);
+});
+
+test('the database route says whether the database answers, and nothing else', async () => {
+  const res = await fetch(`${url}/health/database`);
+  expect([res.status, await res.json()]).toEqual([200, { reachable: true }]);
+  const broken = vi.spyOn(app.get(Db), 'asLogin').mockRejectedValue(new Error('password for app_login'));
+  const down = await fetch(`${url}/health/database`);
+  expect([down.status, await down.json()]).toEqual([503, { reachable: false }]);
+  broken.mockRestore();
 });
