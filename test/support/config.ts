@@ -22,6 +22,7 @@ export function testConfig(over: Partial<Config> = {}, database = TEMPLATE): Con
     db: { host: url.hostname, port: Number(url.port), database },
     dbRoleSecret: ROLE_SECRET,
     staffCookieSecure: true,
+    cloudflare: null,
     ...over,
   };
 }

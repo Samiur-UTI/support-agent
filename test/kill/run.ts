@@ -12,7 +12,7 @@ const seconds = () => Math.round((Date.now() - startedAt.getTime()) / 1_000);
 const log = (text: string) => console.log(`${String(seconds()).padStart(4)} s  ${text}`);
 process.on('SIGINT', () => { killAllApps(); process.exit(130); });
 
-console.log(`Kill test: ${target} kills at each of ${Object.keys(POINTS).length} points. The first ones come after about 30 s, when the first messages are due.`);
+console.log(`Kill test: ${target} kills at each of ${Object.keys(POINTS).length} points.`);
 const places: Place[] = [];
 let failed = true;
 try {

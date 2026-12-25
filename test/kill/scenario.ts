@@ -116,13 +116,13 @@ export async function runPoint(place: Place, target: number, log: (text: string)
 
   async function look(orderId: string): Promise<Seen> {
     const row = (await owner.query(`
-      select m.state as message, m.attempts as claims, r.state as refund,
+      select m.state as message, o.status as "order", r.state as refund,
              (select count(*) from outbox where order_id = $1)::int as confirmations
-        from messages m left join refunds r on r.order_id = $1
+        from messages m join orders o on o.order_id = $1 left join refunds r on r.order_id = $1
        where m.event_id = 'event-' || $1`, [orderId])).rows[0];
     if (!row) throw new Error(`the app stopped at ${orderId}, which is not a test order`);
     const atProvider = (await providerList(mock.url)).filter((r) => r.order_id === orderId);
-    return { message: row.message, messageClaims: row.claims, refund: row.refund, confirmations: row.confirmations, atProvider };
+    return { message: row.message, order: row.order, refund: row.refund, confirmations: row.confirmations, atProvider };
   }
 
   let app = startApp(place, point, killed);

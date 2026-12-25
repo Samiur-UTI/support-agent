@@ -6,8 +6,10 @@ import {
   cookieOptions, field, NOTICE_COOKIE, readCookie, sendPage, SESSION_COOKIE, type StaffRequest, type StaffResponse,
 } from './http.js';
 import { type Staff, StaffLogin } from './login.js';
-import { MAX_TEXT, type Notice, packNotice, type RefundAction, refundNotice, taskNotice, TOO_LONG, unpackNotice } from './notices.js';
-import { listPage, outboxPage, testCustomersPage } from './pages.js';
+import { MAX_TEXT, type Notice, packNotice, policyNotice, type RefundAction, refundNotice, returnNotice, taskNotice, TOO_LONG, unpackNotice } from './notices.js';
+import { listPage, outboxPage, policiesPage, testCustomersPage } from './pages.js';
+import { PolicyAdmin } from './policy-admin.js';
+import { Returns } from './returns.js';
 import { StaffData } from './staff.data.js';
 import { TestCustomers } from './test-customers.js';
 
@@ -23,7 +25,9 @@ export class StaffController {
     @Inject(StaffLogin) private readonly login: StaffLogin,
     @Inject(StaffData) private readonly data: StaffData,
     @Inject(RefundActions) private readonly refunds: RefundActions,
+    @Inject(Returns) private readonly returns: Returns,
     @Inject(TestCustomers) private readonly testCustomers: TestCustomers,
+    @Inject(PolicyAdmin) private readonly policies: PolicyAdmin,
     @Inject(CONFIG) private readonly config: Config,
   ) {}
 
@@ -31,13 +35,12 @@ export class StaffController {
   async list(@Req() req: StaffRequest, @Res() res: StaffResponse) {
     const staff = req.staff!;
     const [refunds, tasks] = await Promise.all([this.data.refunds(staff.brand), this.data.openTasks(staff.brand)]);
-    res.clearCookie(NOTICE_COOKIE, this.cookies()); // shown once
-    sendPage(res, listPage(staff, refunds, tasks, unpackNotice(readCookie(req, NOTICE_COOKIE))));
+    sendPage(res, listPage(staff, refunds, tasks, this.takeNotice(req, res)));
   }
 
   @Post('refunds/:orderId/approve')
   approve(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('orderId') orderId: string) {
-    return this.decide(req, res, 'approve', orderId, ({ brand, username }, id) => this.refunds.approve(brand, id, username));
+    return this.decide(req, res, 'approve', orderId, ({ brand, username }, id) => this.refunds.approve(brand, id, username, field(req, 'photo_checked') === 'yes'));
   }
 
   @Post('refunds/:orderId/reject')
@@ -47,7 +50,7 @@ export class StaffController {
 
   @Post('refunds/:orderId/try-again')
   tryAgain(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('orderId') orderId: string) {
-    return this.decide(req, res, 'try-again', orderId, ({ brand, username }, id) => this.refunds.tryAgain(brand, id, username));
+    return this.decide(req, res, 'try-again', orderId, ({ brand, username }, id) => this.refunds.tryAgain(brand, id, username, field(req, 'photo_checked') === 'yes'));
   }
 
   @Post('refunds/:orderId/settle')
@@ -59,6 +62,20 @@ export class StaffController {
   async done(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('id') id: string) {
     const { brand, username } = req.staff!;
     this.backToList(res, taskNotice(await this.data.finishTask(brand, id, username)));
+  }
+
+  @Post('tasks/:id/received')
+  async received(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('id') id: string) {
+    const { brand, username } = req.staff!;
+    this.backToList(res, returnNotice('received', await this.returns.receive(brand, id, username)));
+  }
+
+  @Post('tasks/:id/refuse')
+  async refuse(@Req() req: StaffRequest, @Res() res: StaffResponse, @Param('id') id: string) {
+    const { brand, username } = req.staff!;
+    const text = field(req, 'text');
+    if (text.length > MAX_TEXT) return this.backToList(res, TOO_LONG);
+    this.backToList(res, returnNotice('refuse', await this.returns.refuse(brand, id, username, text)));
   }
 
   @Get('outbox')
@@ -75,6 +92,18 @@ export class StaffController {
   async newTestCustomer(@Req() req: StaffRequest, @Res() res: StaffResponse) {
     await this.testCustomers.create(req.staff!.brand, req.staff!.username);
     res.redirect(303, '/staff/test-customers');
+  }
+
+  @Get('policies')
+  async showPolicies(@Req() req: StaffRequest, @Res() res: StaffResponse) {
+    const versions = await this.policies.list(req.staff!.brand);
+    sendPage(res, policiesPage(req.staff!, versions, this.takeNotice(req, res)));
+  }
+
+  @Post('policies')
+  async addPolicy(@Req() req: StaffRequest, @Res() res: StaffResponse) {
+    const { brand, username } = req.staff!;
+    this.goTo(res, '/staff/policies', policyNotice(await this.policies.add(brand, username, field(req, 'starts_on'), field(req, 'changes'))));
   }
 
   @Post('logout')
@@ -99,9 +128,19 @@ export class StaffController {
     this.backToList(res, refundNotice(action, orderId, await change(req.staff!, orderId, text)));
   }
 
-  /** Every change ends with a redirect, so reloading the page can't send the form again. */
   private backToList(res: StaffResponse, notice: Notice): void {
+    this.goTo(res, '/staff', notice);
+  }
+
+  /** Every change ends with a redirect, so reloading the page can't send the form again. */
+  private goTo(res: StaffResponse, page: '/staff' | '/staff/policies', notice: Notice): void {
     res.cookie(NOTICE_COOKIE, packNotice(notice), { ...this.cookies(), maxAge: 60_000 });
-    res.redirect(303, '/staff');
+    res.redirect(303, page);
+  }
+
+  /** Shown once: reading it also removes it. */
+  private takeNotice(req: StaffRequest, res: StaffResponse): Notice | null {
+    res.clearCookie(NOTICE_COOKIE, this.cookies());
+    return unpackNotice(readCookie(req, NOTICE_COOKIE));
   }
 }

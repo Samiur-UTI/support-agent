@@ -1,6 +1,9 @@
+import type { Language } from '../refunds/refund.texts.js';
 import { html, type SafeHtml } from './html.js';
 import type { Staff } from './login.js';
 import { MAX_TEXT, type Notice, type RefundAction, STATE_WORDS, when } from './notices.js';
+import { SETTING_NAMES } from '../policy/settings.js';
+import { MAX_CHANGES, type PolicyRow } from './policy-admin.js';
 import type { OrderFacts, OutboxRow, RefundRow, TaskRow } from './staff.data.js';
 import type { TestCustomer } from './test-customers.js';
 
@@ -28,7 +31,7 @@ function page(title: string, body: SafeHtml, staff?: Staff): SafeHtml {
 <body>
 ${staff && html`<header>
 <strong>${BRAND_NAMES[staff.brand] ?? staff.brand}</strong>
-<nav><a href="/staff">To do</a> <a href="/staff/outbox">Messages sent</a> <a href="/staff/test-customers">Test customers</a></nav>
+<nav><a href="/staff">To do</a> <a href="/staff/outbox">Messages sent</a> <a href="/staff/policies">Policies</a> <a href="/staff/test-customers">Test customers</a></nav>
 <form method="post" action="/staff/logout">${csrf(staff)}<span>${staff.username}</span> <button>Log out</button></form>
 </header>`}
 <main>
@@ -101,15 +104,19 @@ ${refundForms(staff, r)}
 </article>`;
 }
 
+const LANGUAGE_WORDS = { bangla: 'Bangla', banglish: 'Banglish', english: 'English' };
+
+const reasonLabel = (language: Language) => `Reason (the customer reads this, so write it kindly, in ${LANGUAGE_WORDS[language]})`;
+
 function refundForms(staff: Staff, r: RefundRow): SafeHtml {
   switch (r.state) {
     case 'awaiting_approval': return html`<div class="actions">
 ${refundForm(staff, r, 'approve', 'Approve')}
-${refundForm(staff, r, 'reject', 'Reject', 'Reason for rejecting')}
+${refundForm(staff, r, 'reject', 'Reject', reasonLabel(r.language))}
 </div>`;
     case 'needs_review': return html`<div class="actions">
 ${refundForm(staff, r, 'try-again', 'Try again')}
-${refundForm(staff, r, 'reject', 'Reject', 'Reason for rejecting')}
+${refundForm(staff, r, 'reject', 'Reject', reasonLabel(r.language))}
 ${refundForm(staff, r, 'settle', 'Settle by hand', 'How was the money paid?')}
 </div>`;
     // The worker still owns this refund, so a click here could only do harm.
@@ -122,6 +129,7 @@ function refundForm(staff: Staff, r: RefundRow, action: RefundAction, button: st
   return html`<form method="post" action="/staff/refunds/${encodeURIComponent(r.order_id)}/${action}">
 ${csrf(staff)}
 ${textLabel && html`<label for="${id}">${textLabel}</label><input id="${id}" name="text" maxlength="${MAX_TEXT}" required>`}
+${r.photo_to_check && (action === 'approve' || action === 'try-again') && html`<label><input type="checkbox" name="photo_checked" value="yes" required> I checked the customer’s photo</label>`}
 <button class="${action === 'approve' ? 'main' : ''}">${button}</button>
 </form>`;
 }
@@ -137,8 +145,21 @@ ${fact('Total', t.total_bdt === null ? null : money(t.total_bdt))}
 ${fact('Opened on', when(t.created_at))}
 </dl>
 ${warnings(t)}
-<div class="actions"><form method="post" action="/staff/tasks/${t.id}/done">${csrf(staff)}<button class="main">Done</button></form></div>
+${t.is_open_return ? returnForms(staff, t)
+    : html`<div class="actions"><form method="post" action="/staff/tasks/${t.id}/done">${csrf(staff)}<button class="main">Done</button></form></div>`}
 </article>`;
+}
+
+/** No "Done" here: the customer waits for money or for a reason. */
+function returnForms(staff: Staff, t: TaskRow): SafeHtml {
+  return html`<div class="actions">
+<form method="post" action="/staff/tasks/${t.id}/received">${csrf(staff)}<button class="main">Received: item is here and in order</button></form>
+<form method="post" action="/staff/tasks/${t.id}/refuse">
+${csrf(staff)}
+<label for="refuse-${t.id}">${reasonLabel(t.language ?? 'english')}</label><input id="refuse-${t.id}" name="text" maxlength="${MAX_TEXT}" required>
+<button>Don’t accept</button>
+</form>
+</div>`;
 }
 
 export function outboxPage(staff: Staff, rows: OutboxRow[]): SafeHtml {
@@ -153,11 +174,41 @@ ${rows.length ? rows.map((m) => html`<article class="card">
 
 export function testCustomersPage(staff: Staff, customers: TestCustomer[]): SafeHtml {
   return page('Test customers', html`
-<p>Makes a new phone number with three orders of today. Use the number as “from” in a webhook message.</p>
+<p>Makes a new phone number with four orders of today. One is delivered, so you can try a return. Use the number as “from” in a webhook message.</p>
 <form method="post" action="/staff/test-customers">${csrf(staff)}<button class="main">New test customer</button></form>
 ${customers.map((c) => html`<article class="card">
 <h3>${c.phone}</h3>
-<ul>${c.orders.map((o) => html`<li>${o.order_id}: ${o.item}, ${money(o.total_bdt)}, ${o.payment === 'COD' ? 'cash on delivery' : `paid by ${o.payment}`}</li>`)}</ul>
+<ul>${c.orders.map((o) => html`<li>${o.order_id}: ${o.item}, ${money(o.total_bdt)}, ${o.payment === 'COD' ? 'cash on delivery' : `paid by ${o.payment}`}${o.status === 'delivered' && ', delivered'}</li>`)}</ul>
 <p>Made by ${c.actor} on ${when(c.at)}</p>
 </article>`)}`, staff);
+}
+
+export function policiesPage(staff: Staff, versions: PolicyRow[], news: Notice | null): SafeHtml {
+  return page('Policies', html`
+${notice(news)}
+<form method="post" action="/staff/policies" class="card">
+${csrf(staff)}
+<h2>Add a version</h2>
+<label for="starts_on">First day (from 00:00, Bangladesh time)</label>
+<input id="starts_on" name="starts_on" type="date" required>
+<label for="changes">Only the settings that change, as JSON</label>
+<textarea id="changes" name="changes" maxlength="${MAX_CHANGES}" placeholder="${EXAMPLE}" spellcheck="false" aria-describedby="changes-help" required></textarea>
+<p id="changes-help">Example: <code>${EXAMPLE}</code>. All other settings stay as they are on that day. Write null to remove a rule: then a person decides.</p>
+<button class="main">Add version</button>
+</form>
+${versions.length ? versions.map(policyCard) : html`<p>No version yet, so a person decides everything.</p>`}`, staff);
+}
+
+const EXAMPLE = '{"return_days": 14, "return_days_sale": null}';
+
+function policyCard(p: PolicyRow): SafeHtml {
+  // Values are shown as JSON, so they can be copied into the form.
+  return html`<article class="card">
+<h3>Version ${p.version}, from ${when(p.starts_at)}</h3>
+${p.in_force && html`<p class="good">In force now</p>`}
+<p class="state">Added by ${p.created_by} on ${when(p.created_at)}</p>
+<dl class="wide">${SETTING_NAMES.map((name) => html`
+<div><dt>${name}</dt><dd>${p.settings[name] === null ? 'silent: a person decides' : JSON.stringify(p.settings[name])}</dd></div>`)}
+</dl>
+</article>`;
 }

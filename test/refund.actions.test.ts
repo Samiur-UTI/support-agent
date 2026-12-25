@@ -56,6 +56,25 @@ describe('approve', () => {
   });
 });
 
+describe('a photo that the policy asks for', () => {
+  test.each(['awaiting_approval', 'needs_review'] as const)('from %s: no money before a person has checked it', async (state) => {
+    await addRefund(s.owner, { amount: 6800, state });
+    await set('photo_needed = true');
+    const go = (checked?: boolean) => s.actions[state === 'needs_review' ? 'tryAgain' : 'approve']('aurora', 'ORD-1', 'nadia', checked);
+    expect(await go()).toEqual({ ok: false, why: 'photo_not_checked' });
+    expect(await refund()).toMatchObject({ state, approved_by: null });
+    expect(await audit()).toEqual([]);
+    expect(await go(true)).toEqual({ ok: true });
+    expect(await audit()).toMatchObject([{ actor: 'nadia', inputs: { photo_checked: true } }]);
+    expect(await go(true)).toMatchObject({ why: 'too_late' });
+  });
+  test('a rejection needs no photo', async () => {
+    await addRefund(s.owner, { state: 'awaiting_approval' });
+    await set('photo_needed = true');
+    expect(await s.actions.reject('aurora', 'ORD-1', 'nadia', 'No photo came')).toEqual({ ok: true });
+  });
+});
+
 describe("a customer's change of mind", () => {
   test('stops a refund that was not sent, and a waiting worker then pays nothing', async () => {
     await addRefund(s.owner);
@@ -115,7 +134,7 @@ describe('reject', () => {
     expect(await reject()).toEqual({ ok: true });
     expect(await refund()).toMatchObject({ state: 'rejected', closed_by: 'nadia', reject_reason: 'Tags are gone' });
     expect(await audit()).toMatchObject([{ actor: 'nadia', action: 'refund_rejected', inputs: { reason: 'Tags are gone' } }]);
-    expect(await outbox()).toEqual([]);
+    expect(await outbox()).toMatchObject([{ kind: 'refund_rejected', body: expect.stringContaining('Reason: Tags are gone\n') }]); // the customer hears why, once
     expect(await s.actions.reject('aurora', 'ORD-1', 'tariq', 'again')).toMatchObject({ why: 'too_late', state: 'rejected', first: { actor: 'nadia' } });
   });
 

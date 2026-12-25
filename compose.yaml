@@ -14,6 +14,9 @@ services:
       BRAND_KEY_AURORA: ${BRAND_KEY_AURORA:-local-aurora-key}
       BRAND_KEY_BYTEKART: ${BRAND_KEY_BYTEKART:-local-bytekart-key}
       BRAND_KEY_GREENLEAF: ${BRAND_KEY_GREENLEAF:-local-greenleaf-key}
+      # Empty is fine: then the app runs in rules mode.
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
       STAFF_COOKIE_SECURE: 'false' # this computer has no https; everywhere else the cookie needs it
       DB_HOST: db
       DB_NAME: postgres

@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { Db } from '../db/db.js';
 import { RefundActions, type RefundForStaff } from '../refunds/refund.actions.js';
 import { writeAudit } from '../refunds/refund.records.js';
+import type { Language } from '../refunds/refund.texts.js';
 import type { TaskResult } from './notices.js';
 
 /** What a person needs to see about the order before deciding. Everything is empty when a task names no known order. */
@@ -18,14 +19,22 @@ export interface OrderFacts {
   message: string | null;
 }
 export type RefundRow = RefundForStaff & OrderFacts;
-export interface TaskRow extends OrderFacts { id: string; phone: string; kind: string; order_id: string | null; note: string; created_at: Date }
+export interface TaskRow extends OrderFacts { id: string; phone: string; kind: string; order_id: string | null; note: string; created_at: Date; is_open_return: boolean; language: Language | null }
 export interface OutboxRow { phone: string; order_id: string | null; kind: string; body: string; created_at: Date }
 
 const FACTS = `o.item, o.total_bdt, o.payment, o.order_date::text, o.status as order_status, o.address, o.problems, m.text as message`;
 const NO_FACTS: OrderFacts = {
   item: null, total_bdt: null, payment: null, order_date: null, order_status: null, address: null, problems: null, message: null,
 };
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * A return that staff can still finish: the order `o` of task `t` was paid and delivered, and has no refund yet.
+ * Such a task can't simply be marked as done, or the customer's money would be forgotten.
+ */
+export const OPEN_RETURN = `(t.kind in ('return', 'return_check') and coalesce(
+  o.status = 'delivered' and o.payment <> 'COD' and o.problems = '{}' and o.total_bdt > 0
+  and not exists (select 1 from refunds r where r.brand = o.brand and r.order_id = o.order_id), false))`;
 
 /** What the staff pages read, and the "done" button. `brand` and `username` must come from the login session. */
 @Injectable()
@@ -50,7 +59,7 @@ export class StaffData {
   openTasks(brand: string): Promise<TaskRow[]> {
     // The order must belong to the same phone. A customer can write any order ID, and it may be someone else's.
     return this.db.asStaff(brand, async (tx) => (await tx.query<TaskRow>(`
-      select t.id, t.phone, t.kind, t.order_id, t.note, t.created_at, ${FACTS}
+      select t.id, t.phone, t.kind, t.order_id, t.note, t.created_at, ${FACTS}, ${OPEN_RETURN} as is_open_return, m.form ->> 'language' as language
         from tasks t
         left join orders o on o.brand = t.brand and o.order_id = t.order_id and o.phone = t.phone
         left join messages m on m.brand = t.brand and m.event_id = t.event_id and m.phone = t.phone
@@ -64,9 +73,14 @@ export class StaffData {
       // The state is part of the update, so of two clicks only the first one counts.
       const task = (await tx.query<{ phone: string; kind: string; order_id: string | null; event_id: string | null }>(`
         update tasks set state = 'done', done_by = $3, done_at = now()
-         where brand = $1 and id = $2 and state = 'open'
+         where brand = $1 and id = $2 and state = 'open' and not exists (
+           select 1 from tasks t join orders o on o.brand = t.brand and o.order_id = t.order_id and o.phone = t.phone
+            where t.brand = $1 and t.id = $2 and ${OPEN_RETURN})
         returning phone, kind, order_id, event_id`, [brand, id, username])).rows[0];
-      if (!task) return { ok: false, first: await this.whoFinished(tx, brand, id) };
+      if (!task && (await tx.query(`select 1 from tasks where brand = $1 and id = $2 and state = 'open'`, [brand, id])).rowCount) {
+        return { ok: false, why: 'open_return' };
+      }
+      if (!task) return { ok: false, first: await whoFinished(tx, brand, id) };
       await writeAudit(tx, {
         brand, phone: task.phone, orderId: task.order_id ?? undefined, eventId: task.event_id ?? undefined, actorType: 'staff', actor: username, action: 'task_done',
         inputs: { task_id: id, kind: task.kind },
@@ -75,14 +89,14 @@ export class StaffData {
     });
   }
 
-  private async whoFinished(tx: PoolClient, brand: string, id: string): Promise<{ by: string; at: Date } | null> {
-    return (await tx.query<{ by: string; at: Date }>(
-      `select done_by as by, done_at as at from tasks where brand = $1 and id = $2 and state = 'done'`, [brand, id])).rows[0] ?? null;
-  }
-
   outbox(brand: string): Promise<OutboxRow[]> {
     return this.db.asStaff(brand, async (tx) => (await tx.query<OutboxRow>(
       `select phone, order_id, kind, body, created_at from outbox
         where brand = $1 order by created_at desc, id limit 100`, [brand])).rows);
   }
+}
+
+export async function whoFinished(tx: PoolClient, brand: string, id: string): Promise<{ by: string; at: Date } | null> {
+  return (await tx.query<{ by: string; at: Date }>(
+    `select done_by as by, done_at as at from tasks where brand = $1 and id = $2 and state = 'done'`, [brand, id])).rows[0] ?? null;
 }

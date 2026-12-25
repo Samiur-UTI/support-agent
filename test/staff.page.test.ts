@@ -43,6 +43,16 @@ describe('what each refund lets a person do', () => {
     expect(await nadia.notice()).toBe(''); // shown once
   });
 
+  test('the policy asks for a photo: the page has a box, and without it nothing is approved', async () => {
+    await addRefund(s.owner, { amount: 6800, state: 'awaiting_approval' });
+    expect((await nadia.get('/staff')).body).not.toContain('photo_checked');
+    await s.owner.query('update refunds set photo_needed = true');
+    expect((await nadia.get('/staff')).body).toContain('I checked the customer’s photo');
+    expect(await nadia.click('/staff/refunds/ORD-1/approve')).toContain('The policy asks for a photo');
+    expect((await refund()).state).toBe('awaiting_approval');
+    expect(await nadia.click('/staff/refunds/ORD-1/approve', { photo_checked: 'yes' })).toContain('You approved');
+  });
+
   test('waiting for approval: reject needs a reason', async () => {
     await addRefund(s.owner, { amount: 6800, state: 'awaiting_approval' });
     expect(await nadia.click('/staff/refunds/ORD-1/reject', { text: ' \0 ' })).toContain('Write a reason');
@@ -50,6 +60,7 @@ describe('what each refund lets a person do', () => {
     expect((await refund()).state).toBe('awaiting_approval');
     expect(await nadia.click('/staff/refunds/ORD-1/reject', { text: 'worn, no tags' })).toContain('You rejected the refund for ORD-1');
     expect(await refund()).toMatchObject({ state: 'rejected', closed_by: 'nadia', reject_reason: 'worn, no tags' });
+    expect((await nadia.get('/staff/outbox')).body).toContain('Reason: worn, no tags');
   });
 
   test('needs a look: try again', async () => {
@@ -200,6 +211,29 @@ test("another brand's refund, task and test customer cannot be seen or changed, 
   expect([(await refund()).state, (await refund('bytekart')).state]).toEqual(['awaiting_approval', 'ready']);
 });
 
+test('a return: received or not accepted, never just done, and never by another brand', async () => {
+  const open = async (id: string, amount: number) => {
+    await addOrder(s.owner, id, amount);
+    await s.owner.query(`update orders set status = 'delivered' where order_id = $1`, [id]);
+    const task = await addTask({ orderId: id });
+    await s.owner.query(`update tasks set kind = 'return' where id = $1`, [task]);
+    return task;
+  };
+  const small = await open('ORD-1', 1450);
+  const { body } = await nadia.get('/staff');
+  for (const text of [`${small}/received"`, `${small}/refuse"`, 'write it kindly']) expect(body).toContain(text);
+  expect(body).not.toContain(`${small}/done"`);
+  expect(await nadia.click(`/staff/tasks/${small}/done`)).toContain('The customer waits for money');
+  for (const action of ['received', 'refuse']) expect(await bina.click(`/staff/tasks/${small}/${action}`, { text: 'x' })).toContain('no such task');
+  expect(await nadia.click(`/staff/tasks/${small}/received`)).toContain('The system will send the refund now');
+  expect(await tariq.click(`/staff/tasks/${small}/received`)).toContain('nadia was first');
+  expect(await nadia.click(`/staff/tasks/${await open('ORD-2', 6800)}/received`)).toContain('waits for approval');
+  const worn = await open('ORD-3', 900);
+  expect(await nadia.click(`/staff/tasks/${worn}/refuse`, { text: ' ' })).toContain('Write a reason');
+  expect(await nadia.click(`/staff/tasks/${worn}/refuse`, { text: 'It was worn' })).toContain('told your reason');
+  expect((await nadia.get('/staff/outbox')).body).toContain('Reason: It was worn');
+});
+
 test('text from customers and staff is shown as text, never as part of the page', async () => {
   const evil = (name: string) => `<script>${name}</script>"><img src=x onerror='${name}'>`;
   const shown = (name: string) => `&lt;script&gt;${name}&lt;/script&gt;&quot;&gt;&lt;img src=x onerror=&#39;${name}&#39;&gt;`;
@@ -228,7 +262,7 @@ test('text from customers and staff is shown as text, never as part of the page'
 });
 
 describe('new test customer', () => {
-  test('three orders of today, in the own brand, that the customer can really use', async () => {
+  test('four orders of today, in the own brand, that the customer can really use', async () => {
     const res = await bina.post('/staff/test-customers', { csrf: await bina.csrf() });
     expect(res.headers.get('location')).toBe('/staff/test-customers');
     const { rows } = await s.owner.query(`select *, order_date = (now() at time zone 'Asia/Dhaka')::date as today from orders order by order_id`);
@@ -236,6 +270,7 @@ describe('new test customer', () => {
       ['bytekart', 1600, 'bKash', 'placed', true, []],
       ['bytekart', 6800, 'bKash', 'placed', true, []],
       ['bytekart', 950, 'COD', 'placed', true, []],
+      ['bytekart', 1450, 'bKash', 'delivered', true, []],
     ]);
     const { phone } = rows[0];
     expect(normalisePhone(phone)).toBe(phone);
@@ -249,7 +284,7 @@ describe('new test customer', () => {
     const db = new Db(testConfig({}, (await s.owner.query('select current_database() as name')).rows[0].name));
     try {
       await db.asCustomer('bytekart', phone, async (tx) => {
-        expect((await tx.query('select 1 from orders')).rowCount).toBe(3);
+        expect((await tx.query('select 1 from orders')).rowCount).toBe(4);
         for (const [i, state] of [[0, 'ready'], [1, 'awaiting_approval']] as const) {
           await tx.query(`insert into refunds (brand, order_id, phone, amount_bdt, state, reason, needs_person) values ('bytekart', $1, $2, $3, $4, 'test', $5)`,
             [rows[i].order_id, phone, rows[i].total_bdt, state, i === 1]);
@@ -263,6 +298,6 @@ describe('new test customer', () => {
     const csrf = await nadia.csrf();
     await Promise.all(Array.from({ length: 10 }, () => nadia.post('/staff/test-customers', { csrf })));
     const { rows } = await s.owner.query('select count(distinct phone)::int as phones, count(*)::int as orders from orders');
-    expect(rows).toEqual([{ phones: 10, orders: 30 }]);
+    expect(rows).toEqual([{ phones: 10, orders: 40 }]);
   });
 });

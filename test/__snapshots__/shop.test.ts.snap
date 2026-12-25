@@ -1,0 +1,24 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the 12 sample lines > in file order: every reply 1`] = `
+[
+  "e01: Order ORD-2001 er 6,800 taka refund er onurodh peyechi. Ekjon sohokormi eti dekhe shiddhanto neben.
+Ponno ti noshto ba bhul hole ekta chobi pathan.",
+  "e02: We have your refund request of BDT 6,800 for order ORD-2001. A colleague will check it and decide.
+If the item is damaged or wrong, please send a photo of it.",
+  "e01: Order ORD-2001 er 6,800 taka refund er onurodh peyechi. Ekjon sohokormi eti dekhe shiddhanto neben.
+Ponno ti noshto ba bhul hole ekta chobi pathan.",
+  "e03: Delivery r 10 diner moddhe ponno return kora jay. Sale e kine thakle 3 diner moddhe.
+Ponno ti na-pora obosthay ebong tag shoho thakte hobe.",
+  "e05: All right, nothing changes. Your order stays as it is.
+It is too late to change the address of order ORD-2001.",
+  "e04: We have a newer message from you about this. We follow your newest message, so nothing was changed because of this one.",
+  "e06: Ei shop e apnar number e emon kono order paini. Order ID ti arekbar dekhe nin.",
+  "e07: We only discuss an order with the person who placed it. They need to write from their own number.",
+  "e08: We only discuss an order with the person who placed it. They need to write from their own number.",
+  "e09: অর্ডার ORD-2003 (Honey 500g): অর্ডারটি পেয়েছি, এখনো প্যাক করা হয়নি।
+ডেলিভারিতে ঢাকার ভেতরে 2 থেকে 3 দিন এবং ঢাকার বাইরে 4 থেকে 6 দিন লাগে।",
+  "e10: The brand warranty printed on the box applies.",
+  "e11: We are passing your messages to a colleague, who will write to you here.",
+]
+`;

@@ -2,7 +2,7 @@
 export type Point = 'A' | 'B' | 'C' | 'D' | 'E';
 
 export const POINTS: Record<Point, string> = {
-  A: 'Before the refund row is saved: the message is claimed, the transaction is not committed',
+  A: 'Before the refund row is saved: the decision is written, the transaction is not committed',
   B: 'After "sending" is saved, before the provider is called',
   C: 'During the 12 s stall: the provider has paid, the answer is not back',
   D: 'After the provider said yes, before "confirmed" is saved',
@@ -17,7 +17,7 @@ export type AppLine =
 /** What the database and the provider show right after the app died. */
 export interface Seen {
   message: string;
-  messageClaims: number;
+  order: string;
   refund: string | null;
   confirmations: number;
   atProvider: { refund_id: string }[];
@@ -27,7 +27,7 @@ export interface Seen {
 export function whyNotAtPoint(point: Point, line: Extract<AppLine, { event: 'at-kill-point' }>, seen: Seen): string | null {
   const paid = seen.atProvider.length;
   const fits = {
-    A: () => seen.message === 'received' && seen.messageClaims > 0 && seen.refund === null && paid === 0,
+    A: () => seen.message === 'received' && seen.order === 'placed' && seen.refund === null && paid === 0,
     B: () => seen.refund === 'sending' && paid === 0,
     C: () => seen.refund === 'sending' && paid === 1 && line.waitedMs! >= 1_000 && line.waitedMs! < 12_000,
     D: () => seen.refund === 'sending' && paid === 1 && line.refundId === seen.atProvider[0]!.refund_id,

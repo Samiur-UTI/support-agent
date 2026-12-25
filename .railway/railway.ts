@@ -62,6 +62,9 @@ export default defineRailway(() => {
       BRAND_KEY_AURORA: preserve(),
       BRAND_KEY_BYTEKART: preserve(),
       BRAND_KEY_GREENLEAF: preserve(),
+      // Without these two the app still answers, but in rules mode.
+      CLOUDFLARE_ACCOUNT_ID: preserve(),
+      CLOUDFLARE_API_TOKEN: preserve(),
     },
     deploy: { healthcheckPath: '/health', healthcheckTimeout: 60, sleepApplication: false },
   });
