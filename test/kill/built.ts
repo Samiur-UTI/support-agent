@@ -10,5 +10,4 @@ export const { Db } = (await load('db/db.js')) as typeof import('../../src/db/db
 export const { migrate } = (await load('db/migrate.js')) as typeof import('../../src/db/migrate.js');
 export const { PaymentsClient } = (await load('payments/payments.client.js')) as typeof import('../../src/payments/payments.client.js');
 export const { RefundWorker } = (await load('refunds/refund.worker.js')) as typeof import('../../src/refunds/refund.worker.js');
-export const { DECIDER } = (await load('webhook/process.js')) as typeof import('../../src/webhook/process.js');
 export const { MessagePickup } = (await load('webhook/pickup.js')) as typeof import('../../src/webhook/pickup.js');

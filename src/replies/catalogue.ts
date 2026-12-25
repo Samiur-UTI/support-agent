@@ -66,6 +66,7 @@ export const CATALOGUE: TextBrief[] = [
   t('send_photo', '', 'If the item is damaged or wrong, please send a photo of it.'),
   t('refund_on_its_way', 'order amount', 'The refund of BDT {amount} for order {order} is being processed. It is not confirmed yet. We will write to you when it is.'),
   t('refund_with_person', 'order amount', 'A colleague is checking the refund of BDT {amount} for order {order}. It is not confirmed yet.'),
+  t('refund_confirmed', 'order amount', 'Your refund of BDT {amount} for order {order} is confirmed. Only used after the payment provider confirmed it.'),
   t('refund_rejected', 'order amount reason', 'Sorry, the refund of BDT {amount} for order {order} was not approved. Reason: {reason} (a colleague wrote it). If you do not agree, write to us and a colleague will look at it again.'),
   t('nothing_paid', 'order', 'Order {order} is cash on delivery and you have not paid for it, so there is nothing to give back.'),
   t('refund_needs_cancel', 'order', 'Order {order} has not been shipped yet. If you do not want it any more, please write that you want to cancel it.'),
@@ -73,6 +74,7 @@ export const CATALOGUE: TextBrief[] = [
 
   // Other
   t('policy_warranty', '', 'The brand warranty printed on the box applies. Never say how long it is, and never say yes or no to a length.'),
+  t('colleague_will_confirm', '', 'A colleague will read your message and reply. Also used when a text is missing.'),
   t('handover', '', 'We are passing your messages to a colleague. The colleague will write to you here.'),
   t('only_own_orders', '', 'We only talk about an order with the person who ordered it. They have to write from their own number. Never hint whether a number is a customer.'),
   t('cannot_do_that', '', 'We cannot do that. We can help you with your own orders.'),

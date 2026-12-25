@@ -5,7 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import type { PoolClient } from 'pg';
 import type { ClaimedRefund } from '../../src/refunds/refund.worker.js';
 import type { Decider } from '../../src/webhook/process.js';
-import { AppModule, Db, DECIDER, loadConfig, MessagePickup, PaymentsClient, RefundWorker } from './built.ts';
+import { AppModule, Db, loadConfig, MessagePickup, PaymentsClient, RefundWorker } from './built.ts';
 import type { AppLine, Point } from './points.ts';
 
 /**
@@ -45,8 +45,7 @@ const decider: Decider = {
 };
 
 const config = loadConfig();
-const module = AppModule.with(config);
-module.providers!.push({ provide: DECIDER, useValue: decider });
+const module = AppModule.with(config, decider);
 const app = await NestFactory.create(module, { logger: ['error'] });
 const db = app.get(Db);
 const payments = app.get(PaymentsClient);

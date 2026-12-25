@@ -3,6 +3,8 @@ import saved from './texts.json' with { type: 'json' };
 
 const TEXTS: Record<string, Record<Language, string>> = saved.texts;
 
+export const hasText = (id: string): boolean => Object.hasOwn(TEXTS, id);
+
 /** Puts the facts into a text. One pass only, so a fact that contains "{order}" itself stays as it is. */
 export function fillText(id: string, language: Language, facts: Record<string, string | number>): string {
   const text = TEXTS[id]?.[language];

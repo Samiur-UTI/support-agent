@@ -1,24 +1,26 @@
 import type { PoolClient } from 'pg';
-import type { Language } from '../refunds/refund.texts.js';
+import { writeReply } from '../replies/writer.js';
 import type { Decision } from '../webhook/finish.js';
 import type { Form } from '../webhook/form.js';
 import { type Decider, type Reading, RULES_MODE, type SavedCustomerMessage } from '../webhook/process.js';
-import { decide, type Line, type Outcome } from './rules.js';
+import { decide, type Outcome } from './rules.js';
 import { loadSituation, type Situation } from './situation.js';
-
-/** Turns the chosen texts and their facts into one reply. Only texts that a person approved. */
-export type Writer = (tx: PoolClient, what: { lines: Line[]; language: Language; message: SavedCustomerMessage; policyVersion: number | null }) => Promise<string>;
 
 /** Connects the parts: reading (model or word rules), deciding (plain rules) and writing (approved texts). */
 export class ShopDecider implements Decider {
-  constructor(readonly read: Decider['read'], private readonly write: Writer) {}
+  constructor(readonly read: Decider['read'], private readonly write = writeReply) {}
 
   async decide(tx: PoolClient, message: SavedCustomerMessage, reading: Reading, readMore: boolean): Promise<Decision> {
     const form = reading.form as unknown as Form; // checked before it was saved
     const situation = await loadSituation(tx, message);
     const outcome = decide(situation, form, { readMore, rulesMode: reading.model === RULES_MODE });
     const policyVersion = situation.policy?.version ?? null;
-    const reply = await this.write(tx, { lines: outcome.lines, language: form.language, message, policyVersion });
+    const { reply, missing } = this.write(message.brand, form.language, outcome.lines);
+    // The customer hears "a colleague will reply" instead. So a colleague has to know about it.
+    if (missing.length) {
+      outcome.tasks.push({ kind: 'missing_text', note: `The app has no approved text for: ${missing.join(', ')}. Please answer the customer.` });
+      outcome.actions.push({ type: 'task', kind: 'missing_text' });
+    }
     return toDecision(outcome, situation, reading, reply, policyVersion);
   }
 }

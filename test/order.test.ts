@@ -31,7 +31,7 @@ const standIn = async (m: SavedCustomerMessage) => {
   return { form, model: outage(m) ? RULES_MODE : 'test-model', promptVersion: 'v', latencyMs: 1, costUsd: 0 };
 };
 const read = vi.fn(standIn);
-const newProcessor = () => new MessageProcessor(s.db, new ShopDecider(read, async (_tx, { lines }) => lines.map((l) => l.key).join(' ')));
+const newProcessor = () => new MessageProcessor(s.db, new ShopDecider(read, (_brand, _language, lines) => ({ reply: lines.map((l) => l.key).join(' '), missing: [] })));
 let processor: MessageProcessor;
 
 beforeEach(async () => {

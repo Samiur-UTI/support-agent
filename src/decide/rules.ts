@@ -151,7 +151,7 @@ function status(c: Case): void {
     const dhaka = c.policy.delivery_days_dhaka;
     const outside = c.policy.delivery_days_outside;
     if (!isOpen(o) || !dhaka || !outside) continue;
-    const age = daysSinceOrder(c, o);
+    const age = daysSinceOrder(c, o, momentAsked(c));
     if (age !== null && age > outside[1]) {
       say(c, 'order_late', { order: o.order_id });
       addTask(c, 'late_order', o, `Ordered ${age} days ago. The policy promises ${outside[1]} days at most.`);
@@ -414,5 +414,7 @@ function certainReturnDays({ policy }: Case): number | null {
 const dhakaDay = (at: Date) => new Date(at.getTime() + 6 * 3_600_000).toISOString().slice(0, 10);
 /** The later of the sender's clock and ours, so an old date can't open a return again. */
 const lastMoment = ({ s: { message: m } }: Case) => dhakaDay(new Date(Math.max(m.sentAt.getTime(), m.receivedAt.getTime())));
-const daysSinceOrder = (c: Case, o: Order) =>
-  (o.order_date === null ? null : (Date.parse(lastMoment(c)) - Date.parse(o.order_date)) / 86_400_000);
+/** When the customer asked. For an answer only: a wrong clock can't open anything here. */
+const momentAsked = ({ s: { message: m } }: Case) => dhakaDay(new Date(Math.min(m.sentAt.getTime(), m.receivedAt.getTime())));
+const daysSinceOrder = (c: Case, o: Order, day = lastMoment(c)) =>
+  (o.order_date === null ? null : (Date.parse(day) - Date.parse(o.order_date)) / 86_400_000);

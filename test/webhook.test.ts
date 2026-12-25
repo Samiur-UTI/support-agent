@@ -23,7 +23,7 @@ let url: string;
 beforeAll(async () => {
   const fresh = await freshDatabase();
   ({ owner, drop } = fresh);
-  const module = await Test.createTestingModule({ imports: [AppModule.with(testConfig({}, fresh.name))] }).compile();
+  const module = await Test.createTestingModule({ imports: [AppModule.with(testConfig({}, fresh.name), null)] }).compile();
   app = module.createNestApplication();
   await app.listen(0, '127.0.0.1');
   url = await app.getUrl();

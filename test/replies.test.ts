@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { CATALOGUE, idOf, type TextBrief } from '../src/replies/catalogue.js';
 import { LANGUAGES, problemsIn } from '../src/replies/check.js';
 import { fillText } from '../src/replies/texts.js';
+import { writeReply } from '../src/replies/writer.js';
 
 const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 const { texts } = JSON.parse(read('replies/texts.json')) as { texts: Record<string, Record<string, string>> };
@@ -15,9 +16,6 @@ test('one text for each entry, and no extra ones', () => {
   expect(Object.keys(texts).sort()).toEqual(CATALOGUE.map(idOf).sort());
 });
 
-/** These have an approved wording in the code already. */
-const ELSEWHERE = ['colleague_will_confirm', 'refund_confirmed'];
-
 test('every text key in the rules is on the list', () => {
   const rules = read('decide/rules.ts');
   const names = new Set(CATALOGUE.map((b) => b.key));
@@ -25,8 +23,8 @@ test('every text key in the rules is on the list', () => {
   const used = [...rules.matchAll(/'([a-z]+(?:_[a-z]+)+)'/g)].map((m) => m[1]!).filter((k) => new RegExp(`(?:say\\(c, |\\? |: )[^;]*'${k}'`).test(rules));
   const said = [...rules.matchAll(/say\(c, '([a-z_]+)'/g)].map((m) => m[1]!);
   expect(said.length).toBeGreaterThan(25);
-  expect(said.filter((k) => !names.has(k) && !ELSEWHERE.includes(k))).toEqual([]);
-  for (const k of ['only_own_orders', 'cannot_do_that', 'changed_mind', 'changed_mind_too_late', 'refund_on_its_way', 'refund_with_person', 'refund_rejected']) {
+  expect(said.filter((k) => !names.has(k))).toEqual([]);
+  for (const k of ['only_own_orders', 'cannot_do_that', 'changed_mind', 'changed_mind_too_late', 'refund_on_its_way', 'refund_with_person', 'refund_confirmed', 'refund_rejected']) {
     expect(used, k).toContain(k);
     expect(names.has(k), k).toBe(true);
   }
@@ -37,6 +35,19 @@ test('facts go into the text once, and a missing one is an error', () => {
   expect(fillText('refund_rejected', 'english', facts)).toBe('Sorry, the refund of BDT 6,800 for order ORD-1 was not approved.\nReason: It says {order} and $& on the box\n'
     + 'If you do not agree, write to us and a colleague will look at it again.');
   expect(() => fillText('refund_rejected', 'bangla', { order: 'ORD-1', amount: 1 })).toThrow('reason');
+});
+
+describe('writing a reply', () => {
+  test("a brand's own text comes first, and never another brand's", () => {
+    const say = (brand: string) => writeReply(brand, 'english', [{ key: 'cancel_too_late_delivered', facts: { order: 'ORD-1' } }]);
+    expect(say('bytekart').reply).toContain('request a return');
+    expect(say('greenleaf').reply).toBe('Order ORD-1 has already been delivered, so we cannot cancel it.');
+    expect(say('aurora')).toEqual({ reply: 'A colleague will read your message and reply.', missing: ['cancel_too_late_delivered'] });
+  });
+  test('the status is translated, and every sentence has its own line', () => {
+    const { reply } = writeReply('greenleaf', 'banglish', [{ key: 'order_status', facts: { order: 'ORD-1', item: 'Honey 500g', status: 'delivered' } }, { key: 'handover', facts: {} }]);
+    expect(reply).toMatch(/^Order ORD-1 \(Honey 500g\): delivery hoye geche\.\nApnar message/);
+  });
 });
 
 describe('the checks find', () => {

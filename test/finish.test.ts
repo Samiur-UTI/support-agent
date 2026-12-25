@@ -84,7 +84,7 @@ describe('finishing a message', () => {
 
 describe('pickup', () => {
   test('stays off without a decider: nothing is claimed', async () => {
-    const module = await Test.createTestingModule({ imports: [AppModule.with(testConfig())] }).compile();
+    const module = await Test.createTestingModule({ imports: [AppModule.with(testConfig(), null)] }).compile();
     expect(module.get(MessagePickup).start()).toBe(false);
     await module.close();
     await save();

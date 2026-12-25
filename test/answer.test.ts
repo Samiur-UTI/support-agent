@@ -5,7 +5,7 @@ import type { Client } from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { MessagePickup } from '../src/webhook/pickup.js';
-import { DECIDER, type Decider } from '../src/webhook/process.js';
+import type { Decider } from '../src/webhook/process.js';
 import { WebhookController } from '../src/webhook/webhook.controller.js';
 import { testConfig } from './support/config.js';
 import { freshDatabase } from './support/database.js';
@@ -28,8 +28,7 @@ let url: string;
 beforeAll(async () => {
   const fresh = await freshDatabase();
   ({ owner, drop } = fresh);
-  const module = AppModule.with(testConfig({}, fresh.name));
-  module.providers!.push({ provide: DECIDER, useValue: decider });
+  const module = AppModule.with(testConfig({}, fresh.name), decider);
   app = (await Test.createTestingModule({ imports: [module] }).compile()).createNestApplication();
   await app.listen(0, '127.0.0.1');
   url = await app.getUrl();

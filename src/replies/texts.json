@@ -277,6 +277,16 @@
    "bangla": "ঠিক আছে, কিছুই বদলানো হয়নি।",
    "banglish": "Thik ache, kichui bodlano hoyni.",
    "english": "All right, nothing was changed."
+  },
+  "refund_confirmed": {
+   "bangla": "আপনার অর্ডার {order} এর {amount} টাকা রিফান্ড নিশ্চিত হয়েছে।",
+   "banglish": "Apnar order {order} er {amount} taka refund confirm hoyeche.",
+   "english": "Your refund of BDT {amount} for order {order} is confirmed."
+  },
+  "colleague_will_confirm": {
+   "bangla": "আমাদের একজন সহকর্মী আপনার মেসেজটি দেখে উত্তর দেবেন।",
+   "banglish": "Amader ekjon sohokormi apnar message dekhe uttor deben.",
+   "english": "A colleague will read your message and reply."
   }
  }
 }
