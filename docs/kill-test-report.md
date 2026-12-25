@@ -3,8 +3,8 @@
 Written by `npm run test:kill` after a full run. Do not edit it by hand.
 
 - **Result:** passed, no violations
-- **Date:** 2026-12-23 23:30 UTC, 2 min 48 s
-- **Commit:** d80c5c5
+- **Date:** 2026-12-25 09:31 UTC, 3 min 43 s
+- **Commit:** b479af6
 - **Computer:** Node v24.13.1 on win32, PostgreSQL 16
 
 ## What was killed
@@ -15,7 +15,7 @@ The leases and waiting times were the real ones.
 
 | Point | When the app died |
 | --- | --- |
-| A | Before the refund row is saved: the message is claimed, the transaction is not committed |
+| A | Before the refund row is saved: the decision is written, the transaction is not committed |
 | B | After "sending" is saved, before the provider is called |
 | C | During the 12 s stall: the provider has paid, the answer is not back |
 | D | After the provider said yes, before "confirmed" is saved |
@@ -25,12 +25,12 @@ The leases and waiting times were the real ones.
 
 | Point | Kills | Proven | Orders | Confirmed | Found by lookup | With a person | Refunded twice | Violations |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A | 20 | 20 | 99 | 99 | 0 | 0 | 0 | 0 |
-| B | 20 | 20 | 143 | 143 | 0 | 0 | 0 | 0 |
-| C | 20 | 20 | 234 | 234 | 38 | 0 | 0 | 0 |
-| D | 20 | 20 | 116 | 116 | 38 | 0 | 0 | 0 |
-| E | 20 | 20 | 109 | 109 | 36 | 0 | 0 | 0 |
-| **All** | 100 | 100 | 701 | 701 | 112 | 0 | 0 | 0 |
+| A | 20 | 20 | 20 | 20 | 7 | 0 | 0 | 0 |
+| B | 20 | 20 | 20 | 20 | 0 | 0 | 0 | 0 |
+| C | 20 | 20 | 138 | 138 | 39 | 0 | 0 | 0 |
+| D | 20 | 20 | 51 | 51 | 34 | 0 | 0 | 0 |
+| E | 20 | 20 | 29 | 29 | 27 | 0 | 0 | 0 |
+| **All** | 100 | 100 | 258 | 258 | 107 | 0 | 0 | 0 |
 
 - **Proven:** the process ended with SIGKILL, and right after that the database and the provider both showed the state that belongs to this point.
 - **Found by lookup:** the answer was lost, and the app found the refund in the provider's list after the restart. It did not pay again.
