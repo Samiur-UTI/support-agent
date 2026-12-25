@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
+import type { Problem } from '../refunds/daily.report.js';
 import { Db } from '../db/db.js';
 import { RefundActions, type RefundForStaff } from '../refunds/refund.actions.js';
 import { writeAudit } from '../refunds/refund.records.js';
@@ -22,6 +23,7 @@ export interface LaterMessage { text: string; at: Date }
 /** `later`: what the same customer wrote after asking, oldest first. "Don't cancel" may be in there. */
 export type RefundRow = RefundForStaff & OrderFacts & { later: LaterMessage[]; later_count: number };
 export interface TaskRow extends OrderFacts { id: string; phone: string; kind: string; order_id: string | null; event_id: string | null; note: string; created_at: Date; is_open_return: boolean; language: Language | null }
+export interface ReportRow { day: string; created_at: Date; checked: number; confirmed_bdt: number; provider_bdt: number; problems: Problem[]; late: boolean }
 export interface OutboxRow { phone: string; order_id: string | null; kind: string; body: string; created_at: Date }
 
 const FACTS = `o.item, o.total_bdt, o.payment, o.order_date::text, o.status as order_status, o.address, o.problems, m.text as message`;
@@ -101,6 +103,14 @@ export class StaffData {
     return this.db.asStaff(brand, async (tx) => (await tx.query<OutboxRow>(
       `select phone, order_id, kind, body, created_at from outbox
         where brand = $1 order by created_at desc, id limit 100`, [brand])).rows);
+  }
+
+  /** Newest first. `late` means that yesterday's report is missing too. */
+  reports(brand: string, limit = 30): Promise<ReportRow[]> {
+    return this.db.asStaff(brand, async (tx) => (await tx.query<ReportRow>(`
+      select day::text, created_at, checked, confirmed_bdt::float8, provider_bdt::float8, problems,
+             day < (now() at time zone 'Asia/Dhaka')::date - 1 as late
+        from refund_reports where brand = $1 order by refund_reports.day desc limit $2`, [brand, limit])).rows);
   }
 }
 
