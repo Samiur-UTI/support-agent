@@ -4,7 +4,9 @@ export class Browser {
   /** The full Set-Cookie lines of the last answer. */
   setCookies: string[] = [];
 
-  constructor(readonly url: string) {}
+  readonly url: string; // written out, so that node can run this file without a build
+
+  constructor(url: string) { this.url = url; }
 
   async get(path: string): Promise<{ status: number; body: string; headers: Headers }> {
     return this.send(path, { method: 'GET' });

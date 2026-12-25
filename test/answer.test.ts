@@ -32,7 +32,7 @@ beforeAll(async () => {
   app = (await Test.createTestingModule({ imports: [module] }).compile()).createNestApplication();
   await app.listen(0, '127.0.0.1');
   url = await app.getUrl();
-  Object.assign(app.get(WebhookController).timings, { answerMs: 400, lookMs: 20 });
+  app.get(WebhookController).timings.lookMs = 20;
 });
 afterAll(async () => { await app.close(); await drop(); });
 beforeEach(async () => {
@@ -69,6 +69,8 @@ test('fifty customers at once all get their own answer', async () => {
 });
 
 test('a slow answer: first the holding text, then the answer in the outbox, once', async () => {
+  const { timings } = app.get(WebhookController);
+  timings.answerMs = 400; // only here: a busy machine may need longer for a quick answer
   let go = () => {};
   read.mockImplementation(() => new Promise((r) => { go = () => r(READING); }));
   const [first, copy] = await Promise.all([send(), send()]);
@@ -78,6 +80,7 @@ test('a slow answer: first the holding text, then the answer in the outbox, once
   await vi.waitFor(async () => expect(await rows('outbox')).toMatchObject([{ kind: 'late_answer', event_id: 'e1', body: 'Answer to e1' }]));
   expect(await send()).toEqual(DONE);
   expect(await rows('outbox')).toHaveLength(1);
+  timings.answerMs = 8_000;
 });
 
 test('when answering fails: the holding text at once, and pickup finishes it later', async () => {
