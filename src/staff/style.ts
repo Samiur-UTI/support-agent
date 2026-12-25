@@ -30,6 +30,9 @@ button { min-height: 44px; padding: 8px 16px; margin-top: 8px; font: inherit; co
 button.main { color: #fff; background: #0b57a4; border-color: #0b57a4; }
 :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
 @media (max-width: 520px) { dl.wide div { display: block; } .actions form { width: 100%; } .actions button { width: 100%; } header form { margin-left: 0; } }
+pre { margin: 8px 0; padding: 8px 12px; background: #f3f5f7; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+summary { min-height: 44px; padding: 10px 0; cursor: pointer; color: #0b57a4; }
+small { color: #4a5563; }
 label:has(input[type=checkbox]) { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
 input[type=checkbox] { width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; flex: none; }
 `;

@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Controller, Get, Headers, HttpCode, Inject, Post, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { CONFIG, type Config } from './config.js';
+import { Db } from './db/db.js';
 import { PaymentsClient } from './payments/payments.client.js';
 
 const PROBE = { brand: 'internal-test', order: 'DEPLOY-PROBE', key: 'probe:DEPLOY-PROBE' };
@@ -9,6 +10,7 @@ const PROBE = { brand: 'internal-test', order: 'DEPLOY-PROBE', key: 'probe:DEPLO
 export class HealthController {
   constructor(
     @Inject(PaymentsClient) private readonly payments: PaymentsClient,
+    @Inject(Db) private readonly db: Db,
     @Inject(CONFIG) private readonly config: Config,
   ) {}
 
@@ -16,6 +18,17 @@ export class HealthController {
   @Get()
   alive() {
     return { ok: true, release: this.config.release };
+  }
+
+  /** For the uptime check. Not a part of /health: Railway would restart a healthy app because of a slow database. */
+  @Get('database')
+  async databaseReachable() {
+    try {
+      await this.db.asLogin((tx) => tx.query('select 1'));
+    } catch {
+      throw new ServiceUnavailableException({ reachable: false });
+    }
+    return { reachable: true };
   }
 
   /** Proves the private call works, and whether the provider still remembers the test refund. */

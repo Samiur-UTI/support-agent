@@ -18,14 +18,17 @@ export interface OrderFacts {
   /** What the customer wrote. */
   message: string | null;
 }
-export type RefundRow = RefundForStaff & OrderFacts;
-export interface TaskRow extends OrderFacts { id: string; phone: string; kind: string; order_id: string | null; note: string; created_at: Date; is_open_return: boolean; language: Language | null }
+export interface LaterMessage { text: string; at: Date }
+/** `later`: what the same customer wrote after asking, oldest first. "Don't cancel" may be in there. */
+export type RefundRow = RefundForStaff & OrderFacts & { later: LaterMessage[]; later_count: number };
+export interface TaskRow extends OrderFacts { id: string; phone: string; kind: string; order_id: string | null; event_id: string | null; note: string; created_at: Date; is_open_return: boolean; language: Language | null }
 export interface OutboxRow { phone: string; order_id: string | null; kind: string; body: string; created_at: Date }
 
 const FACTS = `o.item, o.total_bdt, o.payment, o.order_date::text, o.status as order_status, o.address, o.problems, m.text as message`;
 const NO_FACTS: OrderFacts = {
   item: null, total_bdt: null, payment: null, order_date: null, order_status: null, address: null, problems: null, message: null,
 };
+const LATER_SHOWN = 5;
 export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /**
@@ -46,20 +49,25 @@ export class StaffData {
 
   async refunds(brand: string): Promise<RefundRow[]> {
     const refunds = await this.refundActions.list(brand);
-    const facts = await this.db.asStaff(brand, async (tx) => (await tx.query<OrderFacts & { order_id: string }>(`
-      select r.order_id, ${FACTS}
+    const facts = await this.db.asStaff(brand, async (tx) => (await tx.query<OrderFacts & { order_id: string; later: LaterMessage[]; later_count: number }>(`
+      select r.order_id, ${FACTS}, l.later, l.later_count
         from refunds r
         join orders o on o.brand = r.brand and o.order_id = r.order_id
         left join messages m on m.brand = r.brand and m.event_id = r.source_event_id and m.phone = r.phone
+        cross join lateral (
+          select coalesce(json_agg(json_build_object('text', x.text, 'at', x.received_at) order by x.received_at) filter (where x.nth <= ${LATER_SHOWN}), '[]') as later,
+                 count(*)::int as later_count
+            from (select n.text, n.received_at, row_number() over (order by n.received_at desc) as nth from messages n
+                   where n.brand = r.brand and n.phone = r.phone and n.received_at > coalesce(m.received_at, r.created_at)) x) l
        where r.brand = $1 and r.order_id = any($2)`, [brand, refunds.map((r) => r.order_id)])).rows);
     const byOrder = new Map(facts.map((f) => [f.order_id, f]));
-    return refunds.map((r) => ({ ...NO_FACTS, ...byOrder.get(r.order_id), ...r }));
+    return refunds.map((r) => ({ ...NO_FACTS, later: [], later_count: 0, ...byOrder.get(r.order_id), ...r }));
   }
 
   openTasks(brand: string): Promise<TaskRow[]> {
     // The order must belong to the same phone. A customer can write any order ID, and it may be someone else's.
     return this.db.asStaff(brand, async (tx) => (await tx.query<TaskRow>(`
-      select t.id, t.phone, t.kind, t.order_id, t.note, t.created_at, ${FACTS}, ${OPEN_RETURN} as is_open_return, m.form ->> 'language' as language
+      select t.id, t.phone, t.kind, t.order_id, t.event_id, t.note, t.created_at, ${FACTS}, ${OPEN_RETURN} as is_open_return, m.form ->> 'language' as language
         from tasks t
         left join orders o on o.brand = t.brand and o.order_id = t.order_id and o.phone = t.phone
         left join messages m on m.brand = t.brand and m.event_id = t.event_id and m.phone = t.phone
