@@ -15,24 +15,28 @@ This covers the log from 02:00 to 02:27. Finance found the problem the same day.
 1. **Nothing recorded that a refund had started, and the provider got no idempotency key.** This is behind all 12 orders.
 2. **The worker waits 5 seconds, but the provider can need 8,** and a timeout was read as a failure.
 3. **The queue waits 30 seconds, but the model took 41,** and the model call had no time limit.
-4. **Nobody checked right before paying** whether the worker still owned the message and the order was still unpaid.
+4. **Nobody checked right before paying** that the message was still the worker's and the order unpaid.
 5. **There was no alert and no daily comparison** with the provider's list.
 
 ## Immediate fix
 
-1. Pause automatic refunds. Turning off only the retry would not stop the two-worker cases.
+1. Pause automatic refunds, not only the retry.
 2. Get the provider's full list for that night and compare it with our orders.
-3. Give finance the confirmed cases. They decide what to recover. Tell customers first that they did nothing wrong.
+3. Give finance the confirmed cases. They decide what to recover. Customers did nothing wrong.
 
-## The change that stops it: two protections
+## The change that stops it
 
 **1. When a worker picks up a message: one refund record per brand and order.** The database allows only one, and it is saved before any payment call. Each pickup also gets a new claim number, so a worker that was too slow can save nothing. This stops the five two-worker cases.
 
 **2. When the worker calls the provider: one idempotency key per refund.** It is made from the brand and order ID, so a retry sends the same key, and the provider returns the first refund and does not pay again. This stops the seven timeout cases.
 
-On the provider's test version we sent two calls at once for 40 orders: with a key none was paid twice, without a key all 40 were. The provider must still confirm that the real service does the same, and how long it remembers a key.
+On the provider's test version we sent two calls at once for 40 orders: with a key none was paid twice, without a key all 40 were. The provider must confirm that the real service does the same, and for how long.
 
-Also needed: a wait longer than the provider's slowest answer, a time limit on the model, and a daily comparison with an alert. The new support agent has all of this except the daily comparison. In tests we stopped it by force 100 times: no order was paid twice.
+- **Wait 20 seconds for a payment answer, not 5.** Ten would cover this incident, but the test version can take 12.
+- **Stop the model after 12 seconds,** well inside the queue's 30.
+- **Compare with the provider every day.** A report lists refunds that were paid twice, are missing or have a wrong amount.
+
+The new support agent does all of this. Stopped by force 100 times in tests, it paid no order twice.
 
 ## What we do not know yet
 
