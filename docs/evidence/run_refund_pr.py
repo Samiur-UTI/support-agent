@@ -94,3 +94,17 @@ try:
     run("amount -500", [("bytekart", "ORD-1005", -500)], FIXED)
 finally:
     mock.terminate()
+
+print("\n--- one connection shared by two threads (comment 10)")
+os.chdir(tempfile.mkdtemp())
+shared = sqlite3.connect("shop.db", check_same_thread=False)
+shared.execute("create table orders (order_id, status)")
+shared.execute("insert into orders values ('A', 'placed')")
+shared.commit()
+shared.execute("update orders set status = 'half finished' where order_id = 'A'")
+other = threading.Thread(target=shared.commit)  # another call finishes at this moment
+other.start()
+other.join()
+shared.rollback()  # the first call fails and wants to undo its change
+print(f"    after the rollback the status is: {shared.execute('select status from orders').fetchone()[0]!r}")
+shared.close()
