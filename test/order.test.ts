@@ -14,6 +14,9 @@ const FORMS: Record<string, Partial<Form> & { actions: Wish[] }> = {
   'cancel ORD-1': { actions: ['cancel'] },
   'cancel it': { actions: ['cancel'] },
   'cancel ORD-2': { actions: ['cancel'] },
+  'cancel ORD-1007': { actions: ['cancel'], order_id: 'ORD-1007' },
+  'ORD-1005 is fine, and please keep 1007 too': { actions: ['keep_order'], order_id: 'ORD-1007' },
+  "I got 1005. Please don't cancel my other order": { actions: ['keep_order'] },
   "don't cancel": { actions: ['keep_order'] },
   "don't cancel ORD-2": { actions: ['keep_order'] },
   "don't cancel, change the address to House 7": { actions: ['keep_order', 'address_change'], address: 'House 7' },
@@ -118,6 +121,20 @@ describe('the newest wish wins', () => {
       await send({ seq: 3, text: newer });
       expect(await send(CANCEL), newer).toBe('cancelled_refund_started');
     }
+  });
+
+  test('the newer message names the order without "ORD-": the older cancel does nothing', async () => {
+    for (const id of ['ORD-1005', 'ORD-1007']) await addOrder(id);
+    await send({ seq: 2, text: 'ORD-1005 is fine, and please keep 1007 too' });
+    expect(await send({ seq: 1, text: 'cancel ORD-1007' })).toBe('newer_message_counts');
+    expect(await order('ORD-1007')).toMatchObject({ status: 'placed', refund: null });
+  });
+
+  test('the newer "keep" means another order than the number it names: the older cancel does nothing', async () => {
+    for (const id of ['ORD-1005', 'ORD-1007']) await addOrder(id);
+    await send({ seq: 2, text: "I got 1005. Please don't cancel my other order" });
+    expect(await send({ seq: 1, text: 'cancel ORD-1007' })).toBe('newer_message_counts');
+    expect(await order('ORD-1007')).toMatchObject({ status: 'placed', refund: null });
   });
 
   test('an outdated "cancel it" does not even ask which order', async () => {

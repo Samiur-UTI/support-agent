@@ -29,3 +29,10 @@ export const westernDigits = (text: string) => text.replace(/[০-৯]/g, (d) =>
 export function orderIdsIn(text: string): string[] {
   return [...new Set([...westernDigits(text).matchAll(/(?<![a-z0-9])ORD[-\s]?(\d{1,20})(?!\d)/gi)].map((m) => `ORD-${m[1]}`))];
 }
+
+/** The same, and also "1007" without "ORD-" when that is one of this customer's own orders. Shorter numbers can be a quantity or a house. */
+export function ordersNamedIn(text: string, own: { order_id: string }[]): string[] {
+  const digits = westernDigits(text);
+  const bare = own.map((o) => o.order_id).filter((id) => /^ORD-\d{4,}$/.test(id) && new RegExp(`(?<!\\d)${id.slice(4)}(?!\\d)`).test(digits));
+  return [...new Set([...orderIdsIn(text), ...bare])];
+}

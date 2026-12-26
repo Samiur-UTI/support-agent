@@ -1,6 +1,6 @@
 import { type PolicySettings, SILENT, type Stage } from '../policy/settings.js';
 import type { Decision } from '../webhook/finish.js';
-import { type Form, orderIdsIn, type Wish } from '../webhook/form.js';
+import { type Form, orderIdsIn, ordersNamedIn, westernDigits, type Wish } from '../webhook/form.js';
 import type { Order, OrderStatus, OtherMessage, Situation } from './situation.js';
 
 /** Above this amount a person approves. The same limit counts for everything a customer gets back in one day. */
@@ -65,7 +65,7 @@ export function decide(s: Situation, read: Form, { readMore = false, rulesMode =
   }
   if (!wishes.length) say(c, 'anything_else');
   // The form has room for one order ID, so with two of them we can't know which one to change.
-  if (changes.length && ids.length > 1) return say(c, 'one_order_at_a_time');
+  if (changes.length && (ordersNamedIn(s.message.text, s.orders).length > 1 || meansAnotherOrder(s, read, ids, products))) return say(c, 'one_order_at_a_time');
   // "Cancel the power bank and the earbuds": the same problem without order IDs, when both are orders of this customer.
   if (changes.length && !ids.length && products.filter((p) => s.orders.some((o) => o.item === p)).length > 1) return say(c, 'one_order_at_a_time');
   // We can only cancel or pay back a whole order. "Only 1 of the 3" must not become all three.
@@ -78,6 +78,25 @@ export function decide(s: Situation, read: Form, { readMore = false, rulesMode =
 
   for (const wish of wishes) WISH[wish](c);
   return c.out;
+}
+
+const WHICH = 'last|latest|second|next|new|previous|first|notun|ager|sesh|নতুন|আগের|শেষ';
+/** "My other order", "onno ta", "arekta", "the last one". Not "onno thikana" (another address) or "baki taka" (the rest of the money). */
+const ANOTHER = new RegExp(`(?<![\\p{L}\\p{M}])(?:other (?:one|order)|(?:onno|baki|arek|অন্য|বাকি|আরেক) ?(?:(?:ta|ti|gula|gulo|order)(?![a-z])|টা(?!কা)|টি|গুলা|গুলো|অর্ডার)|(?:${WHICH}) ?(?:one|order|ta(?![a-z])|অর্ডার|টা(?!কা)))`, 'iu');
+/** "My last order ORD-1005" is one order, not two. */
+const LAST_WITH_ID = new RegExp(`(?:${WHICH}) (?:order|অর্ডার)[\\s,:(#-]*(?:ORD[-\\s]?)?\\d{4,}`, 'giu');
+
+/**
+ * "ORD-1005 is fine, please cancel my other order": the only number in the text is the order that must stay.
+ * Only for a cancel or a new address, because they happen without a person. "Don't cancel" must always be able to pause a refund.
+ */
+function meansAnotherOrder({ message, orders }: Situation, read: Form, ids: string[], products: string[]): boolean {
+  if (ids.length === 1 && read.order_id !== null && read.order_id !== ids[0]) return true; // the model read another number
+  if (read.part_of_order || orders.length < 2) return false; // a part of one order goes to a person anyway
+  if (!read.actions.includes('cancel') && !read.actions.includes('address_change')) return false;
+  const named = orders.find((o) => o.order_id === ordersNamedIn(message.text, orders)[0]);
+  if (!named) return false;
+  return ANOTHER.test(westernDigits(message.text).replace(LAST_WITH_ID, ' ')) || products.some((p) => p !== named.item && orders.some((o) => o.item === p));
 }
 
 /** What the customer really asks for. Models often name the same wish twice. */
