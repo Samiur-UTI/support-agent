@@ -46,7 +46,7 @@ Stop with `docker compose down`. Add `-v` to delete the data too.
 | 401, 403 | The brand key is missing or wrong, or belongs to another brand |
 | 409 | This `event_id` was used for another message |
 | 422 | A field is missing or wrong |
-| 429 | More than 20 different messages from one phone in a minute |
+| 429 | More than 20 different messages from one phone at one shop in a minute. We expect a real customer to send 10 at most, so this only stops a broken or hostile sender. The message was not saved: send it again later |
 | 503 | Not saved. Send the same event again |
 
 ## See it survive a crash
