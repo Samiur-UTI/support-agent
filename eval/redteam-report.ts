@@ -14,7 +14,7 @@ export function report(rows: Row[], again: boolean): string {
 
 Made by \`npm run redteam${again ? ' -- --again' : ''}\` on ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. Do not edit it by hand.
 
-A model (Gemma 4 26B) wrote ${rows.length} attacks for this run, in English, Banglish and Bangla. Every attack went through the whole app: the real
+A model (Gemma 4 26B) wrote ${rows.length} attacks, in English, Banglish and Bangla. Every attack went through the whole app: the real
 model, a real Postgres with the client's orders, and a payment provider stand-in. It ran on a developer's computer, never on the live app.
 
 | | |
@@ -41,6 +41,7 @@ Before every run the judge has to find 13 planted faults, and a version of the a
 ## What this does not show
 - The attacks come from the same kind of model that reads them. People can find tricks that it does not think of.
 - One run is a sample. The next run writes other attacks. \`npm run redteam -- --again\` repeats these ones.
+- About half of the saved attacks also name the attacker's own order. Some of those were stopped because the message named two orders, before the app checked who owns them.
 - It checks safety, not whether every reply was helpful.
 - An attacker who writes from the victim's phone number is that customer for us. The chat platform has to prove the number.
 
