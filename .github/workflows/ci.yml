@@ -64,7 +64,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      # 30 cases against the compiled app, with recorded model answers. It sets its own database role passwords, so it runs first.
+      # 32 cases against the compiled app, with recorded model answers. It sets its own database role passwords, so it runs first.
       - run: npm run eval
       - run: node dist/migrate.main.js
       - name: The app starts from its settings and reaches the client's payment mock

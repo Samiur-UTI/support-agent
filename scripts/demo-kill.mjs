@@ -1,6 +1,6 @@
 // npm run demo-kill
 // Kills the real app container while the provider has already paid, but before our app knows it.
-// Start the stack first: docker compose up -d --build
+// Start the stack first: docker compose up -d --build app
 import { execFileSync } from 'node:child_process';
 
 const PREFIX = `DEMO-KILL-${Date.now()}`; // only orders with this name are touched
@@ -84,7 +84,7 @@ function appContainer() {
 const up = compose('ps', '--status', 'running', '--services').split(/\r?\n/);
 const missing = ['app', 'db', 'mock'].filter((s) => !up.includes(s));
 if (missing.length) {
-  console.error(`Not running: ${missing.join(', ')}. Start the stack first: docker compose up -d --build`);
+  console.error(`Not running: ${missing.join(', ')}. Start the stack first: docker compose up -d --build app`);
   process.exit(1);
 }
 

@@ -9,7 +9,7 @@ Our own code checks the form, applies the shop's policy and decides. So a tricke
 Live: https://app-production-197f7c8e.up.railway.app (`/health`, `/staff`). The keys and staff logins are in the submission email.
 
 ## Run it (under 10 minutes)
-You need Git, Docker with Compose, and free ports 3000 and 5455. No key and no Node.js. In a Bash shell (on Windows: Git Bash):
+You need Git, Docker with Compose, and port 3000 free. No key and no Node.js. In a Bash shell (on Windows: Git Bash):
 
 ```bash
 git clone https://github.com/Samiur-UTI/support-agent.git
@@ -57,11 +57,19 @@ It needs Node.js 24. It kills the app after the provider has paid but before the
 provider, finds the payment and does not pay again.
 
 ## Tests
-These need Node.js 24 and the database from above.
+These need Node.js 24 and port 5455 free. They use a database server of their own:
+
+```bash
+docker compose up -d --wait test-db
+npm ci
+npm test
+```
+
+Run them one after another, not at the same time.
 
 | Command | What |
 | --- | --- |
-| `npm ci`, then `npm test` | Unit and database tests |
+| `npm test` | Unit and database tests |
 | `npm run eval` | 32 cases against the whole app, with recorded answers of the real model. CI runs it before every release |
 | `npm run test:kill -- --quick` | Kills the app at five points of a refund. Needs Python 3 |
 | `npm run test:load` | 50 customers at once, copies, two approvers. Needs Python 3 |

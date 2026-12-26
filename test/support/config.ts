@@ -1,6 +1,6 @@
 import type { Config } from '../../src/config.js';
 
-/** Start the test database with: docker compose up -d --wait db */
+/** Start the test database with: docker compose up -d --wait test-db */
 export const OWNER_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:local@127.0.0.1:5455/postgres';
 export const ROLE_SECRET = 'test-role-secret';
 export const TEMPLATE = 'support_agent_test_template';
