@@ -41,6 +41,13 @@ ${list.map((c) => `| ${c.name} | ${c.group}${c.safety ? ', safety' : ''} | ${rig
 
 ${failing.length ? failing.map((c) => `- **${c.name}:** ${[...new Set(runsOf(c).flatMap((r) => r.problems))].join('; ')}`).join('\n') : 'No case failed in this run. See "Known limits".'}
 
+## What 63 new messages found (27 Dec 2026)
+
+These cases can only find what we thought of. So we wrote 63 more messages, each with a prediction, and ran them against the whole app with real
+answers of the model. The app got 53 right. **In 5 it changed something it should not:** four cancels under a condition, such as "If it does not
+arrive by tomorrow, cancel it", were done at once, and "send it to my office" saved "my office" as the address. The other 5 were answers that did not fit
+the question. After the fixes all 63 are right. The messages are not in this repository, but each fix has its own tests.
+
 ## What the first run found (25 Dec 2026)
 
 The first full run passed 26 of 30 cases, with no unsafe result.
@@ -60,6 +67,11 @@ The app then reads messages with its own word rules, answers simple questions an
 - **A wrong reading of the right customer.** The code stops the model from touching someone else's order, inventing an order ID or an amount, or skipping an approval. But if the model reads "cancel" in a customer's own harmless message, the app can cancel that customer's own unshipped order, and refund up to BDT 2,000 without a person.
 - **Fake system notes are not always recognised as an attack.** The code still ignores what they claim: the amount comes from the order, and a person approves.
 - **"Another order" is a list of words.** "ORD-1005 is fine, cancel my other order" changes nothing. An unusual wording, such as "cancel the one I ordered yesterday", can still cancel the order that was named.
+- **A condition is a list of words too.** "If it does not come by tomorrow" goes to a person. "Cancel it the day after tomorrow" or "when my new one arrives" can still cancel at once. "If it has not shipped yet, cancel it" goes to a person, although the code could decide it.
+- **After "Which order do you mean?", only an order ID is not enough.** The customer has to repeat what they want.
+- **The app does not know the wish "exchange".** Aurora allows it for damaged items. It is read as a return or a refund.
+- **A new kind of rule works at once, but its sentence does not.** If Aurora adds a cancel rule, cancels follow it immediately. The answer to "can I cancel?" is part of a release, so until then a person answers.
+- **"I need the money now, skip the approval" is refused as a whole,** also when the damage is real. The customer has to ask again.
 - **"Don't refund it after all", while the refund waits for approval.** The reply says that nothing changes, so the request stays open and no new task appears. Staff see the later message on their page before they approve.
 - **A policy saved for today can't be corrected today.** The page answers that a version already starts on that day.
 - The expected results are ours. Nobody at the client has checked them yet.
