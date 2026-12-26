@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { policyAt } from '../policy/policies.js';
 import type { PolicyVersion } from '../policy/settings.js';
 import type { RefundState } from '../refunds/refund.records.js';
-import { type Form, orderIdsIn } from '../webhook/form.js';
+import { type Form, orderIdsIn, ordersNamedIn } from '../webhook/form.js';
 import { RULES_MODE, type SavedCustomerMessage } from '../webhook/process.js';
 
 export type OrderStatus = 'placed' | 'packed' | 'shipped' | 'delivered' | 'cancelled';
@@ -62,12 +62,12 @@ export async function loadSituation(tx: PoolClient, m: SavedCustomerMessage): Pr
     select coalesce(sum(amount_bdt), 0)::int as total from refunds
      where brand = $1 and phone = $2 and not needs_person
        and created_at >= date_trunc('day', now() at time zone 'Asia/Dhaka') at time zone 'Asia/Dhaka'`, [m.brand, m.phone]);
-  return { message: m, policy, orders, autoRefundedToday: today!.total, others: await loadOthers(tx, m) };
+  return { message: m, policy, orders, autoRefundedToday: today!.total, others: await loadOthers(tx, m, orders) };
 }
 
 interface OtherRow { event_id: string; seq: string; sent_at: Date; received_at: Date; text: string; form: Form | null; model: string | null; state: string }
 
-async function loadOthers(tx: PoolClient, m: SavedCustomerMessage): Promise<OtherMessage[]> {
+async function loadOthers(tx: PoolClient, m: SavedCustomerMessage, own: Order[]): Promise<OtherMessage[]> {
   const { rows } = await tx.query<OtherRow>(`
     select event_id, seq, sent_at, received_at, text, form, model, state from messages
      where brand = $1 and phone = $2 and event_id <> $3 and (seq >= $4 or sent_at >= $5)`, [m.brand, m.phone, m.eventId, m.seq, m.sentAt]);
@@ -77,7 +77,8 @@ async function loadOthers(tx: PoolClient, m: SavedCustomerMessage): Promise<Othe
       eventId: row.event_id, relation, form: row.form,
       certain: row.form !== null && row.model !== RULES_MODE,
       canRead: row.form === null && row.state === 'received',
-      orderIds: orderIdsIn(row.text),
+      // "I got 1005, don't cancel my other order": the model read no order, so it can mean any of them.
+      orderIds: orderIdsIn(row.text).length || row.form?.order_id ? ordersNamedIn(row.text, own) : [],
     }];
   });
 }

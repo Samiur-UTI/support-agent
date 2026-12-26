@@ -13,6 +13,7 @@ I set the direction, chose between options and approved each release. Claude wro
 | 23 Dec | An open webhook with limits, so it is easy to test | A secret key per brand from the first day | `X-Brand-Key`. With an open webhook, anyone could pose as any customer |
 | 23 Dec | I should write all reply texts by hand | The model drafts them from the policy, and a person approves | 55 texts in three languages, each approved once. Approving once and not per message was the AI's idea |
 | 25 Dec | Hide from the customer why staff rejected a refund | Check the policies. If they say nothing, staff must give a reason, so the customer is not left angry | No policy mentions it. The customer now gets the reason together with the rejection |
+| 26 Dec | Raise the limit per phone from 20 to 60 messages a minute, in case a test script sends 50 from one phone | Keep 20. I expect a real customer to send 5 to 10 at most. That is my assumption, nobody measured it | It stays at 20, and the README explains the refusal |
 | 25 Dec | Drop the yes-or-no confirm step if time gets short | Postpone it and decide later | Not built. Doubts go to staff, or the app asks which order is meant |
 
 ## Where my question or request exposed a gap
@@ -29,6 +30,7 @@ I set the direction, chose between options and approved each release. Claude wro
 | 26 Dec | Check the postmortem against `report.txt` again | It stated guesses as facts, for example that no key was sent | It now says what the log shows and what is unknown |
 | 26 Dec | My own review of `refund.py`, five points | The AI's draft had missed type annotations, several rows for one order ID, and the shared connection question | All three are in the code review |
 | 26 Dec | Test 10,000 customers at once, 1,000 of them wanting a refund for only some items | "Cancel 1 of 3" cancelled the whole order and paid 1,800. Under that load 13,243 requests failed | Partial requests go to a person. Messages now wait in a queue, and no request failed in the repeat |
+| 26 Dec | Extreme tests: attack the finished app | "ORD-1005 is fine, please cancel 1007" cancelled ORD-1005 and started its refund. A broken database connection could stop the app | Both fixed, each with tests |
 
 ## Where the AI changed my idea
 | My idea | What we did | Why |
@@ -36,10 +38,10 @@ I set the direction, chose between options and approved each release. Claude wro
 | The model calls tools | It only fills in a form, and code acts | A tricked model can then only fill in a wrong form |
 | Redis against duplicates | Everything in Postgres | The two cannot save together, so a crash between them can lose or repeat a refund |
 | Wait 10 seconds or more for a payment | It stays at 20 | The client's test provider can take 12 |
-| Refund several orders from one message | Planned for damaged items only, and each needs approval. Not built yet | A wrong reading would affect several orders at once |
+| Refund several orders from one message | Planned for damaged items only, and each needs approval. A first version exists, but it is not in the app. With more time I would have finished it, also for cancels and for taking items off | A wrong reading would affect several orders at once. A test showed that a third order, named only in words, was skipped, and there was no time to repair and test it again |
 
 ## Where the AI was wrong
-**The most serious one is number 26,** because it paid out money in a test. A reviewer had seen the risk on 23 December, but it got lost between two versions of the plan. The first 30 evaluation cases missed it too.
+**The most serious ones are numbers 26 and 45,** because in tests they cancelled an order that should have stayed and sent its money back. For number 26, a reviewer had seen the risk on 23 December, but it got lost between two versions of the plan. The evaluation cases missed both.
 
 | # | What the AI got wrong | How it was found | What changed |
 | --- | --- | --- | --- |
@@ -87,3 +89,7 @@ I set the direction, chose between options and approved each release. Claude wro
 | 42 | It rebuilt the app while the crash test was using it | Claude noticed | That run did not count, and was repeated |
 | 43 | The README ran the tests on the app's own database server. This changed the app's passwords, and it could not restart | Following the README from a fresh clone | The tests have their own server |
 | 44 | Numbers 5, 6 and 9 of this list described a backup model and a confirm step that the app does not have | Claude, comparing this list with the code | Corrected |
+| 45 | A rule written to protect the customer, "the only ORD number in the text wins", cancelled the wrong order: "ORD-1005 is fine, please cancel 1007" cancelled ORD-1005 | The extreme tests I asked for | Such a message changes nothing, and the customer is asked for one message per order |
+| 46 | The first repair of number 45 missed "cancel my other order" | A reviewer | A list of words for "another order" |
+| 47 | The second repair refused normal requests: "onno thikana" (another address) and "onno product" (a wrong item) counted as another order. It still missed "arekta order", and "don't cancel" could no longer pause a refund | The review I asked for before using it: Claude and a reviewer, then the real model | The word must stand next to an order word, and the rule covers only cancels and new addresses. 20 such sentences were right with the real model |
+| 48 | The report said the app survives a killed database. It had passed by luck | Repeating the outage several times | One more listener, a test that breaks a connection on purpose, and a new run |

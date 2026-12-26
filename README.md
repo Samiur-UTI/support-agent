@@ -46,7 +46,7 @@ Stop with `docker compose down`. Add `-v` to delete the data too.
 | 401, 403 | The brand key is missing or wrong, or belongs to another brand |
 | 409 | This `event_id` was used for another message |
 | 422 | A field is missing or wrong |
-| 429 | More than 20 different messages from one phone in a minute |
+| 429 | More than 20 different messages from one phone at one shop in a minute. We expect a real customer to send 10 at most, so this only stops a broken or hostile sender. The message was not saved: send it again later |
 | 503 | Not saved. Send the same event again |
 
 ## See it survive a crash
@@ -93,6 +93,17 @@ Run them one after another, not at the same time.
 - [Architecture](docs/architecture.md), [team plan](docs/team-plan.md), [client message](docs/client-message.md)
 - [Postmortem](docs/postmortem.md), [code review](docs/code-review.md)
 - [Releasing and rolling back](docs/release.md), [AI tools and their mistakes](docs/ai-usage.md)
+
+## Left out because time was limited
+With more time I would have built these. Until then the app stays on the safe side.
+
+| What | Today | With more time |
+| --- | --- | --- |
+| Several orders in one message: cancel, take items off, or refund | Nothing changes, and the customer is asked for one message per order | One decision per order, saved all together or not at all. I built a first version for damaged orders and left it out: it skipped a third order that the customer named only in words, and there was no time to repair and test it again |
+| Only some items of an order | A person does it | The price of one piece (the file has only the total), then a smaller refund that a person approves |
+| Damage photos | The app asks for a photo, but can't receive one. Staff look at it and confirm that | Upload, and a short note from the model for staff. It must not approve: in [our test](docs/evaluation-report.md) it saw only 4 of 8 small damages |
+| A yes-or-no question when in doubt | A person, or "which order?" | One open question per customer, with every check repeated after the "yes" |
+| A second copy of the app on Railway | One copy. Two were tested on my computer | Two copies, so that a crash is not noticed |
 
 ## Good to know
 - Late answers and refund confirmations wait in an outbox. Nothing sends them, because there is no chat platform to send to. Staff see them on their page.

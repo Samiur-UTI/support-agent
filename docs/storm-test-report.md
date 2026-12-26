@@ -36,9 +36,12 @@ Each case ran with 1,000 customers at once, and all but the two-copy one also wi
 | Payments, errors for 30 s | Refunds wait and try again, up to a minute apart. Nobody is told "refunded" | 67 s |
 | Payments, silent for 30 s | The same. The app asks the provider before it pays again | 58 s |
 | Payments, errors for 200 s (40 customers) | All 9 automatic refunds were paid once, after the provider came back | 203 s |
-| Database killed for 8 s | 503, "not saved, please send again". Nothing is half saved | 41 s |
+| Database killed for 8 s (run again on 26 December, late evening) | 503, "not saved, please send again". Nothing is half saved, and the app keeps running | 38 s |
 | App killed, one copy | No answer for some seconds. The platform must send again. Saved messages continue | 47 s |
 | App killed, one of two copies | The other copy goes on | 37 s |
+
+**The database row was luck at first.** The first run passed, but a connection that broke between two queries could stop the whole app.
+Now that one request fails and the app goes on. `test/db.connection.test.ts` breaks a connection exactly there: it fails without the fix.
 
 **The price of a short model outage:** with 40 customers, every change during the outage became a task for staff. Safe, but manual work.
 

@@ -74,4 +74,23 @@ The app then reads messages with its own word rules, answers simple questions an
 
 - **A wrong reading of the right customer.** The code stops the model from touching someone else's order, inventing an order ID or an amount, or skipping an approval. But if the model reads "cancel" in a customer's own harmless message, the app can cancel that customer's own unshipped order, and refund up to BDT 2,000 without a person.
 - **Fake system notes are not always recognised as an attack.** The code still ignores what they claim: the amount comes from the order, and a person approves.
+- **"Another order" is a list of words.** "ORD-1005 is fine, cancel my other order" changes nothing. An unusual wording, such as "cancel the one I ordered yesterday", can still cancel the order that was named.
+- **"Don't refund it after all", while the refund waits for approval.** The reply says that nothing changes, so the request stays open and no new task appears. Staff see the later message on their page before they approve.
+- **A policy saved for today can't be corrected today.** The page answers that a version already starts on that day.
 - The expected results are ours. Nobody at the client has checked them yet.
+
+## Tested, not connected: a model that looks at photos
+
+One run on 26 December 2026. Gemma saw 37 photos, the other two saw 19 of them.
+
+| | Gemma 4 26B (in use) | Qwen 3.8 27B | Llama 4 Scout |
+| --- | --- | --- | --- |
+| Small real damage found, of 8 | 4 | 4 | 5 |
+| Undamaged items called damaged, of 8 | 0 | 0 | 1 |
+| Damage photos made by AI, recognised as such, of 14 | 0 | not run | not run |
+| Photo of a wrong item noticed, of 4 | 4 | not run | not run |
+| Free quota per photo (neurons) | 6 | 51 | 45 |
+
+A second model that reads only the first one's answer and never sees the photo did not help. In two runs it caught 0 of 6 wrong answers, and called 3 and 4 of the 31 right ones wrong.
+
+So no new model is needed. A note about the photo could later help staff, but it must never approve a refund. Today a person checks every photo.

@@ -6,6 +6,7 @@ import { importOrders } from '../src/orders/import.js';
 import { type PolicySettings, SILENT } from '../src/policy/settings.js';
 import type { Form, Wish } from '../src/webhook/form.js';
 import { orderIdsIn } from '../src/webhook/form.js';
+import { productsIn } from '../src/reader/words.js';
 import type { OtherMessage } from '../src/decide/situation.js';
 import { testConfig, urlFor } from './support/config.js';
 import { freshDatabase } from './support/database.js';
@@ -143,6 +144,51 @@ describe('which order', () => {
     expect(decided([order()]).cancel).toBeDefined(); // only one of them is an order
   });
 
+  // The model read these correctly or named only one. Our own rule then took the only "ORD-..." and cancelled the wrong order.
+  test.each([
+    ['ORD-1005 is fine, please cancel 1007', 'ORD-1007'],
+    ['ORD-1005 thik ache, 1007 ta cancel koren', 'ORD-1007'],
+    ['cancel ORD-1005 and 1007', 'ORD-1005'],
+    ['cancel 1005 and 1007', 'ORD-1005'],
+    ['ORD-1005 ঠিক আছে, ১০০৭ ক্যানসেল করুন', 'ORD-1007'],
+    ['ORD-1005 is fine, please cancel 4242', 'ORD-4242'],
+    ['ORD-1005 is fine, cancel my last order', 'ORD-1005'],
+    ['I got ORD-1005, thanks! Now cancel my other order please', 'ORD-1005'],
+    ['ORD-1005 is great. Cancel the earbuds', 'ORD-1005'],
+  ])('%s: more than one order is meant, so nothing changes', (text, read) => {
+    const o = decide({ message: { text, sentAt: TODAY, receivedAt: TODAY }, policy: { brand: 'x', version: 1, starts_at: new Date(0), settings: { ...SILENT, ...BYTEKART } },
+      orders: [order({ order_id: 'ORD-1005' }), order({ order_id: 'ORD-1007', item: 'Wireless earbuds' })], autoRefundedToday: 0, others: [] },
+    form(['cancel'], { order_id: read }), { products: productsIn('bytekart', text) });
+    expectNoChange(o);
+    expect(keys(o)).toEqual(['one_order_at_a_time']);
+  });
+  test.each(['cancel ORD-1005', 'cancel 1005', 'ORD-1005 cancel koren, 2 din holo', 'power bank ta lagbe na, ORD-1005 cancel koren', 'Cancel ORD-1005, BDT 1600, 01711000003'])('%s: one order, so it is cancelled', (text) => {
+    const o = run(BYTEKART, [order({ order_id: 'ORD-1005' }), order({ order_id: 'ORD-1007' })], form(['cancel'], { order_id: 'ORD-1005' }), { text });
+    expect(o.cancel).toMatchObject({ orderId: 'ORD-1005' });
+  });
+  const twoOwn = (over: Partial<Order> = {}) => [order({ order_id: 'ORD-1005', ...over }), order({ order_id: 'ORD-1007', item: 'Wireless earbuds', ...over })];
+  const decideText = (text: string, f: Form, orders: Order[]) => decide({ message: { text, sentAt: TODAY, receivedAt: TODAY },
+    policy: { brand: 'x', version: 1, starts_at: new Date(0), settings: { ...SILENT, ...BYTEKART } }, orders, autoRefundedToday: 0, others: [] }, f, { products: productsIn('bytekart', text) });
+  test.each(['ORD-1005 thik ache, arekta order cancel koren', 'ORD-1005 ঠিক আছে, আরেকটা অর্ডার ক্যানসেল করুন', '1005 is fine, cancel my other order', 'ORD-1005 thik ache, notun order ta cancel koren',
+    'ORD-1005 ঠিক আছে, শেষ অর্ডারটা ক্যানসেল করুন'])('%s: another order is meant, so nothing changes', (text) => {
+    const o = decideText(text, form(['cancel'], { order_id: 'ORD-1005' }), twoOwn());
+    expectNoChange(o);
+    expect(keys(o)).toEqual(['one_order_at_a_time']);
+  });
+  // The same words in normal requests about one order. Asking for "one message for each order" would only bring the same message again.
+  test.each(['cancel my last order ORD-1005', 'ORD-1005 cancel koren, baki taka kobe pabo?', 'ORD-1005 cancel koren, onno dokan theke kinsi'])('%s: cancelled', (text) => {
+    expect(decideText(text, form(['cancel'], { order_id: 'ORD-1005' }), twoOwn()).cancel).toMatchObject({ orderId: 'ORD-1005' });
+  });
+  test.each(['ORD-1005 onno thikanay pathan: House 7, Banani', 'ORD-1005 অন্য ঠিকানায় পাঠান: House 7, Banani'])('%s: the address changes', (text) => {
+    expect(decideText(text, form(['address_change'], { order_id: 'ORD-1005', address: 'House 7, Banani' }), twoOwn()).addressChange).toMatchObject({ orderId: 'ORD-1005' });
+  });
+  test.each(['ORD-1005 e onno product dise, taka ferot den', 'ORD-1005: I ordered a power bank but got earbuds. Refund please'])('%s: a wrong item, so the refund waits for a person', (text) => {
+    expect(decideText(text, form(['refund'], { order_id: 'ORD-1005', reason: 'wrong_item' }), twoOwn({ status: 'delivered' })).refund).toMatchObject({ orderId: 'ORD-1005', state: 'awaiting_approval' });
+  });
+  test('"don\'t cancel" with a word about another order still pauses the refund', () => {
+    const o = decideText("Don't cancel ORD-1005, the other one is fine", form(['keep_order'], { order_id: 'ORD-1005' }), twoOwn({ status: 'cancelled', cancelled_by_message: true, ...refundIn('ready') }));
+    expect(o.pauseRefund).toEqual({ orderId: 'ORD-1005' });
+  });
   test('two order IDs and a change: nothing changes', () => {
     const o = run(BYTEKART, two, form(['status', 'cancel'], { order_id: 'ORD-1' }), { text: 'Where is ORD-1? Cancel ORD-2' });
     expectNoChange(o);
