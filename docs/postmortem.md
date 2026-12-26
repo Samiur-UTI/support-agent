@@ -40,6 +40,6 @@ The new support agent does all of this. Stopped by force 100 times in tests, it 
 
 ## What we do not know yet
 
-- **The seven timeout cases** follow from the provider's statement. The log shows both payments of the other five.
+- **The seven timeout cases are inferred** from the provider's statement. The log shows both payments of the other five.
 - **How many customers and which brands:** the log names only orders. **The night after 02:27.**
 - **Why the worker that paid first never marked the message as done,** in all five.
