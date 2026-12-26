@@ -28,7 +28,7 @@ The modules meet at the form that the reader fills in and the decision code uses
 2. **Then the core files of the module,** line by line. The author explains them to me.
 3. **Then the joined system.** The evaluation, crash test and load test must pass before a release.
 
-## What we will not build
+## What we will not build in these two weeks
 - Refunds for part of an order, or one message that cancels several orders: people do these.
 - A model that judges damage photos or writes its own replies, and voice messages.
 - Separate services or a new queue for 200 brands. Three shops don't need them.

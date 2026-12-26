@@ -38,7 +38,7 @@ I set the direction, chose between options and approved each release. Claude wro
 | The model calls tools | It only fills in a form, and code acts | A tricked model can then only fill in a wrong form |
 | Redis against duplicates | Everything in Postgres | The two cannot save together, so a crash between them can lose or repeat a refund |
 | Wait 10 seconds or more for a payment | It stays at 20 | The client's test provider can take 12 |
-| Refund several orders from one message | Planned for damaged items only, and each needs approval. Not built yet | A wrong reading would affect several orders at once |
+| Refund several orders from one message | Planned for damaged items only, and each needs approval. A first version exists, but it is not in the app. With more time I would have finished it, also for cancels and for taking items off | A wrong reading would affect several orders at once. A test showed that a third order, named only in words, was skipped, and there was no time to repair and test it again |
 
 ## Where the AI was wrong
 **The most serious ones are numbers 26 and 45,** because in tests they cancelled an order that should have stayed and sent its money back. For number 26, a reviewer had seen the risk on 23 December, but it got lost between two versions of the plan. The evaluation cases missed both.
