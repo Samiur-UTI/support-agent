@@ -48,6 +48,12 @@ export class MessagesStore {
     });
   }
 
+  /** Whether this very message was saved before. */
+  async has(m: CustomerMessage): Promise<boolean> {
+    return this.db.asCustomer(m.brand, m.phone, async (tx) => (await tx.query(
+      'select 1 from messages where brand = $1 and event_id = $2 and content_hash = $3', [m.brand, m.eventId, contentHash(m)])).rowCount === 1);
+  }
+
   find(m: CustomerMessage): Promise<SavedMessage> {
     return this.db.asCustomer(m.brand, m.phone, (tx) => read(tx, m));
   }

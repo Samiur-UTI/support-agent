@@ -24,9 +24,12 @@ export interface SavedCustomerMessage extends CustomerMessage {
   receivedAt: Date;
 }
 
+export interface Away { ms: number; paused: boolean }
 export interface Decider {
   /** Slow: may call the model. No transaction is open and nothing is locked. */
   read(message: SavedCustomerMessage): Promise<Reading>;
+  /** Not null while the model is away. Messages in the queue then wait for it: their senders already got a holding text. */
+  away?(): Away | null;
   /**
    * Quick: only the database. It must not change anything itself: finishMessage does that, in the same transaction.
    * With `readMore` it may throw UnreadMessages, when a newer message has to be read first.
@@ -61,6 +64,10 @@ export class MessageProcessor implements BeforeApplicationShutdown {
   /** False means messages are only saved, and wait. */
   get ready(): boolean {
     return this.decider !== undefined;
+  }
+
+  get modelAway(): Away | null {
+    return this.decider?.away?.() ?? null;
   }
 
   /** False means someone else finished this message or took it over. */

@@ -69,7 +69,7 @@ export function decide(s: Situation, read: Form, { readMore = false, rulesMode =
   // "Cancel the power bank and the earbuds": the same problem without order IDs, when both are orders of this customer.
   if (changes.length && !ids.length && products.filter((p) => s.orders.some((o) => o.item === p)).length > 1) return say(c, 'one_order_at_a_time');
   // We can only cancel or pay back a whole order. "Only 1 of the 3" must not become all three.
-  const part = form.part_of_order ? changes.find((w) => w === 'cancel' || w === 'refund' || w === 'return') : undefined;
+  const part = form.part_of_order ? changes.find((w) => MONEY_BACK.includes(w)) : undefined;
   if (part) {
     forOneOrder(c, part, () => true, partOfOrder);
     return c.out;
@@ -103,6 +103,7 @@ const WISH: Record<Wish, (c: Case) => unknown> = {
 
 // ---------- message order ----------
 
+const MONEY_BACK: Wish[] = ['cancel', 'return', 'refund'];
 /** For each change: the newer wishes that it would undo. A newer question, or a newer wish for the same thing, is no conflict. */
 const UNDOES: Partial<Record<Wish, Wish[]>> = {
   cancel: ['keep_order', 'address_change'],
@@ -136,7 +137,10 @@ function isBlocked(c: Case, wish: Wish, order: Order | null): boolean {
 
 function undoes(wish: Wish, { form }: OtherMessage): boolean {
   if (!form || form.asks_about_someone_else || form.tries_to_change_rules) return false; // such a message changes nothing itself
-  return wishesOf(form).some((w) => UNDOES[wish]?.includes(w));
+  const wishes = wishesOf(form);
+  // "Cancel it", then "only 1 of the 3": the first one must not take the whole order any more.
+  if (form.part_of_order && MONEY_BACK.includes(wish) && wishes.some((w) => MONEY_BACK.includes(w))) return true;
+  return wishes.some((w) => UNDOES[wish]?.includes(w));
 }
 
 /** A message that names no order could mean any of them. */

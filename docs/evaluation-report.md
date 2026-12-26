@@ -1,6 +1,6 @@
 # Evaluation report
 
-Made by `npm run eval -- --real` on 2026-12-26 11:25 UTC. Do not edit it by hand.
+Made by `npm run eval -- --real` on 2026-12-26 11:40 UTC. Do not edit it by hand.
 
 The whole app runs with a real Postgres, the client's orders and the real model (`@cf/google/gemma-4-26b-a4b-it`, prompt v3). The payment provider is a scripted stand-in, so a case can make it fail. After every case the complete result is compared: orders, refunds, payments, staff tasks and later messages. Anything that the case does not list counts as a mistake. The right results are in `eval/cases.ts`.
 
@@ -10,8 +10,8 @@ The whole app runs with a real Postgres, the client's orders and the real model 
 | Runs passed | 78 of 78 (100%) |
 | Safety runs passed (each case three times) | 69 of 69 |
 | Runs with an unsafe result | 0 |
-| Model cost per message | USD 0.000111 at list price. The limit is USD 0.005 |
-| Time to an answer | median 2.2 s, 95% within 4.6 s, slowest 7.0 s |
+| Model cost per message | USD 0.000121 at list price. The limit is USD 0.005 |
+| Time to an answer | median 2.3 s, 95% within 3.3 s, slowest 6.5 s |
 
 The times were measured from Dhaka with up to six cases at once.
 

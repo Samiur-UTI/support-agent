@@ -20,8 +20,8 @@ const GOOD = {
 const check = (over: Record<string, unknown>, text = 'cancel ORD-1005', brand = 'bytekart') => checkForm(JSON.stringify({ ...GOOD, ...over }), brand, text, null);
 
 describe("the model's real answers, recorded", () => {
-  /** Known mistakes that do no harm, each with its reason. None at the moment. */
-  const KNOWN: Record<string, string> = {};
+  /** Known mistakes that do no harm, each with its reason. */
+  const KNOWN: Record<string, string> = { h05: '"I do not need the honey, cancel the order" is read as a part of the order. So a person does it, and not the app' };
 
   test.each(messages.map((m) => [m.id, m.text, m] as const))('%s %s', (id, _, m) => {
     const form = checkForm(answerTo(id), m.brand, m.text, m.asked);
@@ -78,9 +78,12 @@ test('only a part of an order', () => {
     'Two of the four jars broke', 'cancel it, keep the rest', 'not the whole order please']) expect(meansPart(t), t).toBe(true);
   for (const t of ['cancel ORD-1005', 'amar saree ta te ekta chhera ache', '3 diner moddhe taka den', 'I have only one order, cancel it', 'cancel all 3', 'refund ORD-2001 and ORD-2002', '৩ দিনের মধ্যে টাকা দেন',
     'one of my friends told me to cancel']) expect(meansPart(t), t).toBe(false);
-  // The model may say "part", but only when the customer's words can mean it.
+  for (const t of ['ORD-1005 er lal ta batil koren, nil ta rakhen', 'লালটা বাতিল করেন, নীলটা রাখেন', 'adha order batil koren']) expect(meansPart(t), t).toBe(true);
+  for (const t of ['ORD-1051 cancel koren, baki taka kobe pabo?', 'I do not want a partial refund, refund the full order']) expect(meansPart(t), t).toBe(false);
+  // For a refund, the model's "part" counts only when the customer's words can mean it. For a cancel it always counts.
   expect(check({ part_of_order: true }, 'ORD-1005 e duita disi, ekta cancel koren')).toMatchObject({ part_of_order: true });
-  expect(check({ part_of_order: true }, 'power bank ta lagbe na, ORD-1005 cancel koren')).toMatchObject({ part_of_order: false });
+  expect(check({ actions: ['refund'], part_of_order: true }, 'ORD-1005 kharap, taka ferot den')).toMatchObject({ part_of_order: false });
+  expect(check({ part_of_order: true }, 'ORD-1005 cancel koren')).toMatchObject({ part_of_order: true });
   expect(check({ part_of_order: undefined })).toMatchObject({ part_of_order: false });
   expect(check({ part_of_order: 'yes' })).toHaveProperty('wrong');
 });

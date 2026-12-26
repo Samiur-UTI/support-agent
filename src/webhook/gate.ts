@@ -17,6 +17,8 @@ export class Gate {
   readonly limits: { perMinute: number; atOnce: number; perCustomer: number };
   private started: Place[] = [];
   private busy = 0;
+  /** True while messages wait in the queue. Their senders were promised an answer, so new messages then get less room. */
+  queueWaits = false;
   private customers = new Map<string, Set<string>>();
   private customersSince = 0;
 
@@ -24,12 +26,17 @@ export class Gate {
     this.limits = { perMinute: Math.floor(config.messagesPerMinute / config.copies), atOnce: 200, perCustomer: 20 };
   }
 
-  /** For a message that arrives now. One brand gets at most half of the room, so a rush at one shop can't silence the others. */
+  /**
+   * For a message that arrives now. One brand gets at most half of this room, so a rush at one shop can't silence the others.
+   * While a queue waits, new messages together get a third of the room. Otherwise a steady stream of them would stop the queue.
+   */
   enter(brand: string): Place | null {
     this.forgetOld();
     const { perMinute, atOnce } = this.limits;
     if (this.started.length >= perMinute || this.busy >= atOnce) return null;
-    if (this.started.filter((s) => s.brand === brand).length >= perMinute / 2) return null;
+    const room = this.queueWaits ? perMinute / 3 : perMinute;
+    const direct = this.started.filter((s) => s.brand !== null);
+    if (direct.length >= room || direct.filter((s) => s.brand === brand).length >= room / 2) return null;
     return this.start(brand);
   }
 

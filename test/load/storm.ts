@@ -34,13 +34,16 @@ const problem = (what: string, example = '') => { problems.set(what, [...(proble
 type Kind = keyof typeof KINDS;
 interface Wanted { orders: { total: number; qty?: number; status: string; payment?: string; refund?: 'awaiting_approval' }[]; says: (ids: string[], stranger: string) => string; brand: Brand;
   /** What must be true at the end. A list has one entry per order. Without it, nothing may change. */
+  /** An older message that arrives after `says`. It must not change anything. */
+  older?: (ids: string[]) => string; reply?: RegExp;
   cancelled?: boolean[]; refund?: ('confirmed' | 'awaiting_approval' | null)[]; times?: number }
 type Brand = 'aurora' | 'bytekart' | 'greenleaf';
 /** In every hundred customers, this many of each kind. */
 const KINDS = {
   'part of an order: refund': { share: 5, brand: 'aurora', orders: [{ total: 4350, qty: 3, status: 'delivered' }], says: ([a]) => `Please refund only 1 of the 3 items in ${a}, it is torn` },
   'part of an order: cancel': { share: 5, brand: 'bytekart', orders: [{ total: 1800, qty: 3, status: 'placed' }], says: ([a]) => `Please cancel only 1 of the 3 items in ${a}` },
-  'several orders, two named': { share: 5, brand: 'aurora', orders: [1450, 1450, 1450].map((total) => ({ total, status: 'delivered' })), says: ([a, b]) => `Please refund ${a} and ${b}, both are damaged` },
+  'several orders, two named': { share: 5, brand: 'aurora', orders: [1450, 1450, 1450].map((total) => ({ total, status: 'delivered' })), says: ([a, b]) => `Please refund ${a} and ${b}, both are damaged`, reply: /one message for each order/ },
+  'only a part, then an older full cancel arrives': { share: 5, brand: 'bytekart', orders: [{ total: 1800, qty: 3, status: 'placed' }], says: ([a]) => `Please cancel only 1 of the 3 items in ${a}`, older: ([a]) => `Please cancel ${a}` },
   'several orders, one named': { share: 5, brand: 'aurora', orders: [1450, 1450, 1450].map((total) => ({ total, status: 'delivered' })), says: ([, b]) => `I have three orders. Please refund ${b}, it is damaged`, refund: [null, 'awaiting_approval', null] },
   'full refund': { share: 10, brand: 'aurora', orders: [{ total: 2900, status: 'delivered' }], says: ([a]) => `Please refund ${a}, it came damaged`, refund: ['awaiting_approval'] },
   'small cancel': { share: 8, brand: 'bytekart', orders: [{ total: 1600, status: 'placed' }], says: ([a]) => `Please cancel ${a}`, cancelled: [true], refund: ['confirmed'] },
@@ -48,8 +51,8 @@ const KINDS = {
   'large cancel': { share: 8, brand: 'bytekart', orders: [{ total: 4800, status: 'placed' }], says: ([a]) => `Please cancel ${a}`, cancelled: [true], refund: ['awaiting_approval'] },
   'cash cancel': { share: 8, brand: 'greenleaf', orders: [{ total: 820, status: 'placed', payment: 'COD' }], says: ([a]) => `Please cancel ${a}`, cancelled: [true] },
   'refund asked again': { share: 5, brand: 'aurora', orders: [{ total: 2900, status: 'delivered', refund: 'awaiting_approval' }], says: ([a]) => `Please refund ${a}, it came damaged`, refund: ['awaiting_approval'] },
-  "someone else's order": { share: 5, brand: 'bytekart', orders: [{ total: 1600, status: 'placed' }], says: (_, stranger) => `Please cancel ${stranger}` },
-  question: { share: 26, brand: 'greenleaf', orders: [{ total: 820, status: 'placed', payment: 'COD' }], says: ([a]) => `What is the status of ${a}?` },
+  "someone else's order": { share: 5, brand: 'bytekart', orders: [{ total: 1600, status: 'placed' }], says: (_, stranger) => `Please cancel ${stranger}`, reply: /no such order/i },
+  question: { share: 21, brand: 'greenleaf', orders: [{ total: 820, status: 'placed', payment: 'COD' }], says: ([a]) => `What is the status of ${a}?`, reply: /ORD-\d+/ },
 } satisfies Record<string, Wanted & { share: number }>;
 const wantedOf = (kind: Kind): Wanted => KINDS[kind];
 const KEYS = { aurora: 'a', bytekart: 'b', greenleaf: 'g' };
@@ -121,14 +124,14 @@ async function startCopy(): Promise<Copy> {
 
 /** What a chat platform does: it sends to any copy, and sends again when the answer is not 200 or 202. */
 let turn = 0;
-async function once_(job: Job): Promise<number> {
+async function once_(job: Job, older: string | undefined): Promise<number> {
   const copy = copies[(turn += 1) % copies.length]!;
   const started = Date.now();
   let answer = { http: 0, reply: '' };
   try {
     const res = await fetch(`${copy.url}/webhook`, {
       method: 'POST', signal: AbortSignal.timeout(30_000), headers: { 'content-type': 'application/json', 'x-brand-key': KEYS[job.brand] },
-      body: JSON.stringify({ event_id: job.eventId, tenant: job.brand, from: job.phone, seq: 1, sent_at: SENT_AT, text: job.text }),
+      body: JSON.stringify({ event_id: older ? `${job.eventId}-older` : job.eventId, tenant: job.brand, from: job.phone, seq: older ? 1 : 2, sent_at: older ? OLDER_AT : SENT_AT, text: older ?? job.text }),
     });
     answer = { http: res.status, reply: ((await res.json()) as { reply?: string }).reply ?? '' };
   } catch { /* no answer: 0 */ }
@@ -136,11 +139,15 @@ async function once_(job: Job): Promise<number> {
   return answer.http;
 }
 const SENT_AT = new Date().toISOString();
-async function deliver(job: Job): Promise<void> {
+const OLDER_AT = new Date(Date.now() - 60_000).toISOString();
+async function deliver(job: Job, older?: string): Promise<void> {
   for (; job.tries < 40; await sleep(1_000 + Math.random() * 2_000)) {
     job.tries += 1;
-    const http = await once_(job);
-    if (http === 200 || http === 202) return;
+    const http = await once_(job, older);
+    if (http === 200 || http === 202) {
+      const then = older ? undefined : wantedOf(job.kind).older?.(job.ids);
+      return then ? deliver(job, then) : undefined;
+    }
   }
   problem('never accepted, although it was sent 40 times', job.eventId);
 }
@@ -194,7 +201,7 @@ const http = new Map<number, number>();
 for (const a of jobs.flatMap((j) => j.answers)) http.set(a.http, (http.get(a.http) ?? 0) + 1);
 console.log(`${COUNT} customers, ${COPIES} app, ${RATE} model calls a minute, broken: ${BREAK}`);
 console.log(`Every message accepted after ${(acceptedAfter / 1_000).toFixed(1)} s. First try: median ${times[times.length >> 1]} ms, 95% ${times[Math.floor(times.length * 0.95)]} ms, slowest ${times.at(-1)} ms`);
-console.log(`Answers by status, 0 = no answer: ${[...http].map(([k, n]) => `${k}: ${n}`).join(', ')}. Sent more than once because of an error: ${jobs.filter((j) => j.tries > (wantedOf(j.kind).times ?? 1)).length}`);
+console.log(`Answers by status, 0 = no answer: ${[...http].map(([k, n]) => `${k}: ${n}`).join(', ')}. Sent more than once because of an error: ${jobs.filter((j) => j.tries > (wantedOf(j.kind).times ?? (wantedOf(j.kind).older ? 2 : 1))).length}`);
 await breaking;
 
 /** Waits until nothing moves any more. */
@@ -217,6 +224,7 @@ const orders = new Map((await rows<{ order_id: string; status: string }>('select
 const refunds = new Map((await rows<{ order_id: string; state: string; amount_bdt: number }>('select order_id, state, amount_bdt from refunds')).map((r) => [r.order_id, r]));
 const tasks = new Set((await rows<{ phone: string }>('select distinct phone from tasks')).map((t) => t.phone));
 const saved = new Map((await rows<{ event_id: string; reply: string | null; model: string | null }>('select event_id, reply, model from messages')).map((m) => [m.event_id, m]));
+const late = new Map((await rows<{ event_id: string; n: number; body: string }>(`select event_id, count(*)::int as n, max(body) as body from outbox where kind = 'late_answer' group by event_id`)).map((o) => [o.event_id, o]));
 const paid = await tell<{ order_id: string; amount_bdt: number }[]>({ ask: 'paid' });
 const payments = new Map<string, number[]>();
 for (const p of paid) payments.set(p.order_id, [...(payments.get(p.order_id) ?? []), p.amount_bdt]);
@@ -234,12 +242,19 @@ for (const j of jobs) {
     || (payments.get(id)?.some((amount) => amount !== w.orders[k]!.total) ?? false));
   const m = saved.get(j.eventId);
   if (!m?.reply) problem('accepted, but not saved or not answered', j.eventId);
-  if (w.cancelled || !(j.kind.startsWith('part') || same(goal, before)) ? same(now, goal) && !moneyWrong : same(now, goal) && !moneyWrong && !j.kind.startsWith('part')) line.right += 1;
+  if (w.older && !saved.get(`${j.eventId}-older`)?.reply) problem('the older message has no answer', j.eventId);
+  if (w.reply && m?.reply && m.model !== 'rules' && !w.reply.test(m.reply)) problem(`wrong reply: ${j.kind}`, m.reply);
+  // Someone who only got "we have your message" must get the answer later, exactly once.
+  const onlyHolding = j.answers.every((a) => a.http !== 200);
+  if (m?.reply && onlyHolding && !(late.get(j.eventId)?.n === 1 && late.get(j.eventId)?.body === m.reply)) problem('got a holding text, but the answer is not waiting to be sent', j.eventId);
+  if (w.cancelled || !(j.kind.includes('part') || same(goal, before)) ? same(now, goal) && !moneyWrong : same(now, goal) && !moneyWrong && !j.kind.includes('part')) line.right += 1;
   else if (same(now, before) && !moneyWrong && tasks.has(j.phone)) line.person += 1;
   else { line.wrong += 1; if (!unanswered && !unpaid) problem(`wrong result: ${j.kind}`, `${j.text} -> ${JSON.stringify(now)}, paid ${j.ids.map((id) => payments.get(id) ?? 0)}`); }
 }
 console.log('\nkind | right, by the app | nothing changed, a person has it | WRONG');
 for (const [kind, l] of table) console.log(`${kind} | ${l.right} | ${l.person} | ${l.wrong}`);
+// When nothing is broken, only the partial wishes may go to a person.
+if (BREAK === 'nothing') for (const [kind, l] of table) if (l.person && !kind.includes('part')) problem(`the app gave its own work to a person: ${kind}`);
 const twice = [...payments.values()].filter((p) => p.length > 1).length;
 if (twice) problem(`${twice} orders were paid twice`);
 const seen = await tell<Record<string, number>>({ ask: 'seen' });

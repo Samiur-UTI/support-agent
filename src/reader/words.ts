@@ -78,13 +78,16 @@ export function maybePart(text: string): boolean {
   const t = westernDigits(text).toLowerCase().normalize('NFC').replace(/ord[-\s]?\d+/g, ' ');
   return MAYBE.test(t);
 }
-const MAYBE = start('\\d|one|two|three|four|five|half|some|only|just|single|other|rest|ek|dui|du|tin|char|panch|koyek|kichu|ordhek|shudhu|sudhu|baki|এক|দু|তিন|চার|পাঁচ|কয়েক|কিছু|অর্ধেক|শুধু|বাকি');
+const MAYBE = start('\\d|one|two|three|four|five|half|some|only|just|single|other|rest|ek|dui|du|tin|char|panch|koyek|kichu|ordhek|shudhu|sudhu|baki|extra|keep|rakh|rekhe|adha|aadha|red|blue|black|white|lal|nil|kalo|shada|এক|দু|তিন|চার|পাঁচ|কয়েক|কিছু|অর্ধেক|আধা|শুধু|বাকি|রাখ|রেখে|লাল|নীল|কালো|সাদা');
 const PIECES = '(?:\\d{1,2}|one|two|three|ek|dui|tin|এক|দুই|তিন)\\s*(?:ta|ti|টা|টি|pcs?|pieces?|items?)?';
 const PART = [
   new RegExp(`(?<![\\p{L}\\d-])${PIECES}\\s+(?:out )?of (?:the |my |these |those )?(?:\\d{1,2}|two|three|four|five|them|items)(?![\\p{L}\\d])`, 'u'),
   new RegExp(`(?<![\\p{L}\\d-])(?:${PIECES})(?:r|er|ar|র|টার)?\\s*(?:[\\p{L}\\p{M}]+\\s+)?(?:moddhe|modhe|majhe|theke|মধ্যে|থেকে)\\s+(?:shudhu |শুধু )?${PIECES}(?![\\p{L}\\d])`, 'u'),
-  word('baki(?:ta|ti|gula|gulo|duita|ekta)?|বাকি(?:টা|টি|গুলা|গুলো)?'),
-  start('keep the (?:other|rest)|the (?:other|rest)[a-z0-9 ]{0,12} (?:is|are) (?:fine|ok|good)|not the (?:whole|entire|full) order|part of (?:the|my) order|partial'),
+  // "Baki taka" and "baki din" are the remaining money or days, not items.
+  new RegExp('(?<![\\p{L}\\p{M}])(?:baki(?:ta|ti|gula|gulo|duita|ekta)?|বাকি(?:টা|টি|গুলা|গুলো)?)(?![\\p{L}\\p{M}])(?!\\s+(?:taka|tk|din|টাকা|দিন))', 'u'),
+  start('(?:adha|aadha|half (?:of )?(?:the |my )?|আধা|অর্ধেক)\\s*(?:order|অর্ডার)'),
+  new RegExp(`(?:${CANCEL}).*(?<![\\p{L}\\p{M}])(?:keep (?:the|my)|rakhen|rakhben|rekhe|রাখেন|রাখবেন|রাখুন|রেখে)`, 'u'),
+  start('keep the (?:other|rest)|the (?:other|rest)[a-z0-9 ]{0,12} (?:is|are) (?:fine|ok|good)|not the (?:whole|entire|full) order|part of (?:the|my) order|(?<!not want a |no |not a )partial'),
 ];
 
 const BANGLISH = word('amar|ami|apni|apnar|apnader|ki|koren|korben|korbo|kore|den|din|er|ta|kobe|kothay|chai|hobe|ache|ase|ashe|bhai|lagbe|ferot|koto|na|nai|ekta|ekhon|ekhono');

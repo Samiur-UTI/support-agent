@@ -39,7 +39,8 @@ if (process.env.LOAD_MEMORY) setInterval(() => process.stderr.write(`MEMORY ${Ma
 
 const { LOAD_MODEL = '' } = process.env;
 const other = LOAD_MODEL === 'stand-in' ? standIn : LOAD_MODEL.startsWith('http') ? remote(LOAD_MODEL) : null;
-const module = other ? AppModule.with(loadConfig(), new ShopDecider(new Reader(other).read)) : AppModule.with(loadConfig());
+const reader = other && new Reader(other);
+const module = reader ? AppModule.with(loadConfig(), new ShopDecider(reader.read, undefined, reader.away)) : AppModule.with(loadConfig());
 const app = await NestFactory.create(module, { logger: ['error'] });
 await app.listen(0, '127.0.0.1');
 app.get(RefundWorker).start();

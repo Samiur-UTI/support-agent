@@ -25,8 +25,10 @@ import { DECIDER, type Decider, MessageProcessor } from './webhook/process.js';
 import { WebhookController } from './webhook/webhook.controller.js';
 
 /** Without a key for the model, the reader works in rules mode. */
-const shopDecider = ({ cloudflare }: Config): Decider =>
-  new ShopDecider(new Reader(cloudflare && new CloudflareModel(cloudflare.account, cloudflare.token)).read);
+const shopDecider = ({ cloudflare, copies }: Config): Decider => {
+  const reader = new Reader(cloudflare && new CloudflareModel(cloudflare.account, cloudflare.token), Math.floor(60 / copies));
+  return new ShopDecider(reader.read, undefined, reader.away);
+};
 
 @Module({})
 export class AppModule implements NestModule {

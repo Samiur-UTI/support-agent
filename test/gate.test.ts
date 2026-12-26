@@ -7,7 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { loadConfig } from '../src/config.js';
 import { Gate } from '../src/webhook/gate.js';
 import { MessagePickup } from '../src/webhook/pickup.js';
-import type { Decider } from '../src/webhook/process.js';
+import type { Away, Decider } from '../src/webhook/process.js';
 import { testConfig } from './support/config.js';
 import { freshDatabase } from './support/database.js';
 
@@ -61,6 +61,20 @@ describe('the gate', () => {
     expect(send('e20')).toBe(false);
   });
 
+  test('a steady stream of new messages does not stop the queue', () => {
+    vi.useFakeTimers();
+    const g = gate(240, { atOnce: 1e9 });
+    g.queueWaits = true;
+    let [queued, direct] = [0, 0];
+    for (let s = 0; s < 600; s += 1) { // ten minutes with 600 new messages a minute
+      for (let i = 0; i < 10; i += 1) if (g.enter(i % 2 ? 'aurora' : 'bytekart')) direct += 1;
+      for (let i = 0; i < 10; i += 1) if (g.enterFromQueue()) queued += 1;
+      vi.advanceTimersByTime(1_000);
+    }
+    expect(queued).toBeGreaterThanOrEqual(1_200); // half of all places
+    expect(direct).toBeGreaterThanOrEqual(400);
+  });
+
   test('two copies of the app share the limit of the model', () => {
     expect(new Gate(testConfig({ messagesPerMinute: 240, copies: 2 })).limits.perMinute).toBe(120);
     const env = { PAYMENTS_URL: 'x', PROBE_KEY: 'x', BRAND_KEY_AURORA: '1', BRAND_KEY_BYTEKART: '2', BRAND_KEY_GREENLEAF: '3', DB_HOST: 'x', DB_NAME: 'x', DB_ROLE_SECRET: 'x' };
@@ -72,7 +86,9 @@ describe('the gate', () => {
 describe('a rush at the webhook', () => {
   const READING = { form: {}, model: null, promptVersion: null, latencyMs: null, costUsd: null };
   const answered: string[] = [];
+  let away: Away | null = null;
   const decider: Decider = {
+    away: () => away,
     read: async () => READING,
     decide: async (_tx, m) => {
       answered.push(m.eventId);
@@ -134,6 +150,26 @@ describe('a rush at the webhook', () => {
     expect(await messages()).toMatchObject([{ state: 'received', attempts: 0 }]);
   });
 
+  test('while the model is away the queue waits for it, but not longer than ten minutes', async () => {
+    await send('e1');
+    await send('e2');
+    app.get(Gate).limits.perMinute = 1_000;
+    const pickup = app.get(MessagePickup);
+    away = { ms: 60_000, paused: true };
+    expect(await pickup.step()).toBe(false);
+    // The sender of this one has heard nothing yet, because the app stopped. It does not wait.
+    await owner.query(`update messages set holding_sent_at = null where event_id = 'e2'`);
+    expect([await pickup.step(), await pickup.step()]).toEqual([true, false]);
+    away = { ms: 60_000, paused: false }; // the pause is over: one may try the model
+    expect(await pickup.step()).toBe(true);
+    expect(answered).toEqual(['e2', 'e1']);
+    app.get(Gate).limits.perMinute = 0;
+    await send('e3');
+    away = { ms: 11 * 60_000, paused: true };
+    expect(await pickup.step()).toBe(true);
+    away = null;
+  });
+
   test('a long queue of one brand does not keep another brand waiting', async () => {
     for (let i = 0; i < 9; i += 1) await send(`b${i}`, 'bytekart', `+88017110001${String(i).padStart(2, '0')}`);
     await send('g1', 'greenleaf');
@@ -146,7 +182,9 @@ describe('a rush at the webhook', () => {
   test('one customer who sends too much gets 429, nothing is saved, and others are not touched', async () => {
     app.get(Gate).limits.perCustomer = 2;
     const phone = '+8801711000777';
-    expect([await send('s1', 'aurora', phone), await send('s2', 'aurora', phone), await send('s3', 'aurora', phone), await send('o1')].map((a) => a.status)).toEqual([202, 202, 429, 202]);
+    expect([await send('s1', 'aurora', phone), await send('s2', 'aurora', phone), await send('s3', 'aurora', phone), await send('o1', 'aurora', '+8801711000778')].map((a) => a.status)).toEqual([202, 202, 429, 202]);
     expect((await messages()).map((m) => m.event_id)).toEqual(['o1', 's1', 's2']);
+    app.get(Gate).limits.perCustomer = 0;
+    expect((await send('s1', 'aurora', phone)).status).toBe(202); // a repeat of a saved message is always welcome
   });
 });

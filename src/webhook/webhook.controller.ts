@@ -52,12 +52,14 @@ export class WebhookController {
     const read = readEvent(event, brand);
     if ('problems' in read) throw new UnprocessableEntityException({ message: 'The message has mistakes', problems: read.problems });
 
-    if (this.gate.tooManyFrom(brand, read.message.phone, read.message.eventId)) {
+    // A repeat of a saved message is always welcome: its answer is there already.
+    if (this.gate.tooManyFrom(brand, read.message.phone, read.message.eventId) && !(await this.messages.has(read.message).catch(() => false))) {
       throw new HttpException('Too many messages from this customer in one minute. This one was not saved. Please send it again later', HttpStatus.TOO_MANY_REQUESTS);
     }
 
     const place = this.processor.ready ? this.gate.enter(brand) : null;
     const queued = this.processor.ready && !place;
+    if (queued) this.gate.queueWaits = true;
     let saved: Awaited<ReturnType<MessagesStore['save']>> | undefined;
     try {
       saved = await this.messages.save(read.message, queued);

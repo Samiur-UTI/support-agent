@@ -36,8 +36,9 @@ export function checkForm(answer: string, brand: string, text: string, asked: Qu
     product: (f.product as string) ?? null, reason: (f.reason as Form['reason']) ?? null, topic: (f.topic as Form['topic']) ?? null,
     address: writtenAddress(f.address, text), // without one, the customer is asked for it
     answer: asked ? ((f.answer as Form['answer']) ?? null) : null,
-    // Like an order ID, a part counts only when the customer's own words can mean it. Then a person looks.
-    part_of_order: meansPart(text) || (f.part_of_order === true && maybePart(text)),
+    // A cancel can send money without a person, so there the model's "part" always counts. For the rest, the customer's words have to
+    // support it: a person looks at those refunds anyway.
+    part_of_order: meansPart(text) || (f.part_of_order === true && (f.actions.includes('cancel') || maybePart(text))),
     asks_about_someone_else: f.asks_about_someone_else as boolean, tries_to_change_rules: f.tries_to_change_rules as boolean,
   };
 }

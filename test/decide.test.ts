@@ -124,6 +124,15 @@ describe('which order', () => {
     expect(kinds(run(BYTEKART, [order()], form(['status'], { part_of_order: true })))).toEqual([]); // only a question
   });
 
+  test('"only 1 of the 3" is newer than "cancel it": the older message does not take the whole order', () => {
+    const newer = (over: Partial<Form>): OtherMessage[] => [{ eventId: 'e2', relation: 'newer', form: form(['cancel'], { order_id: 'ORD-1', ...over }), certain: true, canRead: false, orderIds: ['ORD-1'] }];
+    for (const wish of ['cancel', 'refund', 'return'] as const) {
+      const o = wish === 'cancel' ? order() : delivered();
+      expectNoChange(run(BYTEKART, [o], form([wish]), { others: newer({ part_of_order: true }) }));
+    }
+    expect(run(BYTEKART, [order()], form(['cancel']), { others: newer({}) }).cancel).toBeDefined(); // the same wish twice is no conflict
+  });
+
   test('two products and a change, without an order ID: nothing changes', () => {
     const both = [order(), order({ order_id: 'ORD-2', item: 'Wireless earbuds' })];
     const decided = (orders: Order[]) => decide({ message: { text: 'cancel the power bank and the earbuds', sentAt: TODAY, receivedAt: TODAY },

@@ -3,13 +3,13 @@ import { productsIn } from '../reader/words.js';
 import { writeReply } from '../replies/writer.js';
 import type { Decision } from '../webhook/finish.js';
 import type { Form } from '../webhook/form.js';
-import { type Decider, type Reading, RULES_MODE, type SavedCustomerMessage } from '../webhook/process.js';
+import { type Away, type Decider, type Reading, RULES_MODE, type SavedCustomerMessage } from '../webhook/process.js';
 import { decide, type Outcome } from './rules.js';
 import { loadSituation, type Situation } from './situation.js';
 
 /** Connects the parts: reading (model or word rules), deciding (plain rules) and writing (approved texts). */
 export class ShopDecider implements Decider {
-  constructor(readonly read: Decider['read'], private readonly write = writeReply) {}
+  constructor(readonly read: Decider['read'], private readonly write = writeReply, readonly away: () => Away | null = () => null) {}
 
   async decide(tx: PoolClient, message: SavedCustomerMessage, reading: Reading, readMore: boolean): Promise<Decision> {
     const form = reading.form as unknown as Form; // checked before it was saved
