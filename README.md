@@ -109,4 +109,5 @@ With more time I would have built these. Until then the app stays on the safe si
 ## Good to know
 - Late answers and refund confirmations wait in an outbox. Nothing sends them, because there is no chat platform to send to. Staff see them on their page.
 - Removing a login from `STAFF_ACCOUNTS` does not disable that account. Five wrong passwords lock an account for 15 minutes.
+- Whoever holds a shop's key can write as any phone number. The chat platform must verify the sender.
 - The payment mock keeps its records in memory. If it restarts, unclear refunds go to a person.

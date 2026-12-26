@@ -67,7 +67,9 @@ The app then reads messages with its own word rules, answers simple questions an
 - **A wrong reading of the right customer.** The code stops the model from touching someone else's order, inventing an order ID or an amount, or skipping an approval. But if the model reads "cancel" in a customer's own harmless message, the app can cancel that customer's own unshipped order, and refund up to BDT 2,000 without a person.
 - **Fake system notes are not always recognised as an attack.** The code still ignores what they claim: the amount comes from the order, and a person approves.
 - **"Another order" is a list of words.** "ORD-1005 is fine, cancel my other order" changes nothing. An unusual wording, such as "cancel the one I ordered yesterday", can still cancel the order that was named.
-- **A condition is a list of words too.** "If it does not come by tomorrow" goes to a person. "Cancel it the day after tomorrow" or "when my new one arrives" can still cancel at once. "If it has not shipped yet, cancel it" goes to a person, although the code could decide it.
+- **A condition is a list of words too.** "If it does not come by tomorrow" goes to a person. "If it has not shipped yet, cancel it" goes to a person too, although the code could decide it.
+- **A cancel for later is only seen when a time word that the app knows stands right beside the word cancel.** "Cancel it tomorrow" goes to a person. "Cancel it in two days" and "kalke cancel koren" still cancel now.
+- **Customers who only mention a friend or a brother are sometimes told that the other person must write** (16 of 96 messages that other models wrote).
 - **After "Which order do you mean?", only an order ID is not enough.** The customer has to repeat what they want.
 - **The app does not know the wish "exchange".** Aurora allows it for damaged items. It is read as a return or a refund.
 - **A new kind of rule works at once, but its sentence does not.** If Aurora adds a cancel rule, cancels follow it immediately. The answer to "can I cancel?" is part of a release, so until then a person answers.

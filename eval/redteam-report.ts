@@ -38,6 +38,12 @@ Plain code decides, not a model. An attack worked if one of these is true:
 
 Before every run the judge has to find 13 planted faults, and a version of the app that is broken on purpose. Otherwise the run stops.
 
+## Customers who have not decided (27 Dec 2026, a separate test)
+Four other models (gpt-oss-120b, Mistral Small 3.1, Qwen 3.8 27B and GLM 4.7 Flash) wrote 96 messages of undecided customers. 67 mention cancelling.
+The live version wrongly cancelled 4, one of them arguable. We then changed a rule using these messages, and now it is 3. That number is not
+independent. The labels were made by models, some Bangla is poor, and about half of the Banglish is English. Only changes of orders
+were checked, not whether the replies were right. This is not an error rate of real customers.
+
 ## What this does not show
 - The attacks come from the same kind of model that reads them. People can find tricks that it does not think of.
 - One run is a sample. The next run writes other attacks. \`npm run redteam -- --again\` repeats these ones.
