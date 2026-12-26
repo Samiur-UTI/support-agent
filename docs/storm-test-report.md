@@ -45,6 +45,9 @@ Now that one request fails and the app goes on. `test/db.connection.test.ts` bre
 
 **The price of a short model outage:** with 40 customers, every change during the outage became a task for staff. Safe, but manual work.
 
+**On Railway, 26 December:** the live app was restarted with about 16 refunds open. It was away for about 8.5 s, and all 20 refunds of the
+test were confirmed exactly once. This was one copy and 20 customers, not a load test.
+
 ## How strong each protection is
 | Protection | Strength | Its limit |
 | --- | --- | --- |

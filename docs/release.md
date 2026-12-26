@@ -40,6 +40,15 @@ Then **revert the bad commit on `main`**. Otherwise the next push builds it agai
   once a second, and all 83 answers were 200. The payment mock and PostgreSQL were not restarted.
 - Both were run by hand with `scripts/release.mjs`. The release job and the rollback workflow need `RAILWAY_TOKEN`.
 
+## Tried on the live app, 26 Dec 2026
+- **Rollback with the GitHub workflow:** from `sha256:ddc30cba...` to `sha256:4f6de888...` in 46 s
+  ([run](https://github.com/Samiur-UTI/support-agent/actions/runs/51975492348)), then forward again in 53 s
+  ([run](https://github.com/Samiur-UTI/support-agent/actions/runs/51975583170)). `/health` was asked 70 times and always answered.
+- **Restart during open refunds:** 20 new test customers each cancelled one small order while the app was restarted. About 16 refunds
+  were open when it stopped. It was away for about 8.5 s, and every refund was confirmed exactly once.
+- **An older version has its old mistakes.** Before going back, check what the newer one fixed. Without the two Cloudflare variables
+  the app runs in rules mode, and then it changes no order by itself.
+
 ## Is it still up?
 
 `.github/workflows/uptime.yml` runs `scripts/uptime.sh` about every 15 minutes. It asks whether the app answers, reaches its database, and reaches a payment provider that still has its records. Each question is tried four times over about a minute. If one still fails, the run fails and GitHub sends an email. GitHub may start it late, so an outage can last 20 minutes or more before anyone hears of it.
