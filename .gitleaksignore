@@ -1,0 +1,2 @@
+# False alarm: the made-up local key in the README's curl example (also in compose.yaml).
+6519da6855e5c8e04cff1e0ee5984c81a6606ede:README.md:curl-auth-header:18

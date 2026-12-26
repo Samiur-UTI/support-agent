@@ -52,8 +52,20 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_PASSWORD: local
-    ports: ["127.0.0.1:5455:5432"] # this computer only, for the tests
     volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  # A server of its own. Roles belong to the whole server, so on the server above the tests would change the app's passwords.
+  test-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: local
+    ports: ["127.0.0.1:5455:5432"] # this computer only
+    tmpfs: /var/lib/postgresql/data # nothing is kept
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
       interval: 1s
