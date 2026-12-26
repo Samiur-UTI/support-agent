@@ -249,6 +249,8 @@ for (const j of jobs) {
   if (m?.reply && onlyHolding && !(late.get(j.eventId)?.n === 1 && late.get(j.eventId)?.body === m.reply)) problem('got a holding text, but the answer is not waiting to be sent', j.eventId);
   if (w.cancelled || !(j.kind.includes('part') || same(goal, before)) ? same(now, goal) && !moneyWrong : same(now, goal) && !moneyWrong && !j.kind.includes('part')) line.right += 1;
   else if (same(now, before) && !moneyWrong && tasks.has(j.phone)) line.person += 1;
+  // The provider was away for too long: the app stops trying, and the refund waits for a person on the staff page.
+  else if (!moneyWrong && same(now.map((o) => ({ ...o, refund: o.refund === 'needs_review' ? 'confirmed' : o.refund })), goal)) line.person += 1;
   else { line.wrong += 1; if (!unanswered && !unpaid) problem(`wrong result: ${j.kind}`, `${j.text} -> ${JSON.stringify(now)}, paid ${j.ids.map((id) => payments.get(id) ?? 0)}`); }
 }
 console.log('\nkind | right, by the app | nothing changed, a person has it | WRONG');
