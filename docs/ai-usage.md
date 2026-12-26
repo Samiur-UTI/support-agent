@@ -41,7 +41,7 @@ I set the direction, chose between options and approved each release. Claude wro
 | Refund several orders from one message | Planned for damaged items only, and each needs approval. A first version exists, but it is not in the app. With more time I would have finished it, also for cancels and for taking items off | A wrong reading would affect several orders at once. A test showed that a third order, named only in words, was skipped, and there was no time to repair and test it again |
 
 ## Where the AI was wrong
-**The most serious ones are numbers 26 and 45,** because in tests they cancelled an order that should have stayed and sent its money back. For number 26, a reviewer had seen the risk on 23 December, but it got lost between two versions of the plan. The evaluation cases missed both.
+**The most serious ones are numbers 26, 45 and 49,** because in tests they cancelled an order that should have stayed and sent its money back. For number 26, a reviewer had seen the risk on 23 December, but it got lost between two versions of the plan. The evaluation cases missed all three.
 
 | # | What the AI got wrong | How it was found | What changed |
 | --- | --- | --- | --- |
@@ -93,3 +93,4 @@ I set the direction, chose between options and approved each release. Claude wro
 | 46 | The first repair of number 45 missed "cancel my other order" | A reviewer | A list of words for "another order" |
 | 47 | The second repair refused normal requests: "onno thikana" (another address) and "onno product" (a wrong item) counted as another order. It still missed "arekta order", and "don't cancel" could no longer pause a refund | The review I asked for before using it: Claude and a reviewer, then the real model | The word must stand next to an order word, and the rule covers only cancels and new addresses. 20 such sentences were right with the real model |
 | 48 | The report said the app survives a killed database. It had passed by luck | Repeating the outage several times | One more listener, a test that breaks a connection on purpose, and a new run |
+| 49 | The AI's own 32 evaluation cases had no cancel under a condition. "If it does not arrive by tomorrow, cancel it" cancelled at once and sent BDT 1,600 back | 63 new messages, written by Claude with a prediction for each | A person gets such messages. The words are a list, so an unusual condition can still be missed |

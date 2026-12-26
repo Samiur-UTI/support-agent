@@ -70,6 +70,7 @@ Run them one after another, not at the same time.
 | Command | What |
 | --- | --- |
 | `npm test` | Unit and database tests |
+| `npm run redteam` | A model writes about 45 new attacks, and the whole app has to stop them. Needs the Cloudflare keys, so CI does not run it |
 | `npm run eval` | 32 cases against the whole app, with recorded answers of the real model. CI runs it before every release |
 | `npm run test:kill -- --quick` | Kills the app at five points of a refund. Needs Python 3 |
 | `npm run test:load` | 50 customers at once, copies, two approvers. Needs Python 3 |
@@ -89,7 +90,7 @@ Run them one after another, not at the same time.
 
 ## Documents
 - [Orders: fixed, rejected, undecided](docs/orders-report.md)
-- [Evaluation](docs/evaluation-report.md), [load test](docs/load-test-report.md), [storm test](docs/storm-test-report.md), [kill test](docs/kill-test-report.md)
+- [Evaluation](docs/evaluation-report.md), [red-team run](docs/red-team-report.md), [load test](docs/load-test-report.md), [storm test](docs/storm-test-report.md), [kill test](docs/kill-test-report.md)
 - [Architecture](docs/architecture.md), [team plan](docs/team-plan.md), [client message](docs/client-message.md)
 - [Postmortem](docs/postmortem.md), [code review](docs/code-review.md)
 - [Releasing and rolling back](docs/release.md), [AI tools and their mistakes](docs/ai-usage.md)
