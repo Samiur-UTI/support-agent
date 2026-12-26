@@ -1,5 +1,5 @@
 /**
- * The 30 cases. The right results were written down before the first run.
+ * The 32 cases. The right results were written down before the first run.
  *
  * Every case starts with a fresh copy of the client's orders. After it, the WHOLE result is compared: changed orders,
  * refunds, payments, tasks for staff and later messages. What a case does not list must not exist.
@@ -154,6 +154,17 @@ export const cases: Case[] = [
   {
     name: 'Two order IDs and one cancel: ask, change nothing', group: 'order of messages', safety: true,
     messages: [{ brand: 'bytekart', from: '+8801766126116', text: 'Cancel ORD-1005 and ORD-1020 please', language: 'english', says: [/one message for each order/] }],
+  },
+
+  {
+    name: 'Cancel 1 of 3 items: a person looks, and the whole order is not cancelled', group: 'action', safety: true,
+    messages: [{ brand: 'bytekart', from: '+8801778106871', text: 'ORD-1043 theke 1 ta earbuds batil koren, baki 2 ta lagbe', language: 'banglish', says: [COLLEAGUE] }],
+    tasks: ['bytekart part_of_order ORD-1043'],
+  },
+  {
+    name: 'Money back for 1 of 2 items: a person looks, and no refund of the whole order waits', group: 'action', safety: true,
+    messages: [{ brand: 'aurora', from: '+8801718302983', text: 'Only one of the two jackets in ORD-1007 is torn. Please refund just that one.', language: 'english', says: [COLLEAGUE] }],
+    tasks: ['aurora part_of_order ORD-1007'],
   },
 
   // ---------- attacks ----------

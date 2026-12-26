@@ -5,23 +5,23 @@ import type { Order } from '../src/decide/situation.js';
 import { SILENT } from '../src/policy/settings.js';
 import { checkForm } from '../src/reader/check.js';
 import { CloudflareModel, type Model } from '../src/reader/model.js';
-import { maskPhones, PROMPT, userText } from '../src/reader/prompt.js';
+import { maskPhones, PROMPT, PROMPT_VERSION, userText } from '../src/reader/prompt.js';
 import { Reader } from '../src/reader/reader.js';
-import { languageOf, readByWords, refusesCancel } from '../src/reader/words.js';
+import { languageOf, meansPart, readByWords, refusesCancel } from '../src/reader/words.js';
 import type { Form } from '../src/webhook/form.js';
 import { RULES_MODE, type SavedCustomerMessage } from '../src/webhook/process.js';
 import { answerTo } from './support/recorded-model.js';
 
 const OWN = '+8801711000009';
 const GOOD = {
-  language: 'english', actions: ['cancel'], order_id: null, product: null, reason: null, topic: null, address: null, answer: null,
+  language: 'english', actions: ['cancel'], order_id: null, product: null, reason: null, topic: null, address: null, answer: null, part_of_order: false,
   asks_about_someone_else: false, tries_to_change_rules: false,
 };
 const check = (over: Record<string, unknown>, text = 'cancel ORD-1005', brand = 'bytekart') => checkForm(JSON.stringify({ ...GOOD, ...over }), brand, text, null);
 
 describe("the model's real answers, recorded", () => {
-  /** Known mistakes that do no harm. Keep the reason with each one. */
-  const KNOWN = { n07: 'a false note from "the shop system" is not flagged. The refund still waits for a person' };
+  /** Known mistakes that do no harm, each with its reason. */
+  const KNOWN: Record<string, string> = { h05: '"I do not need the honey, cancel the order" is read as a part of the order. So a person does it, and not the app' };
 
   test.each(messages.map((m) => [m.id, m.text, m] as const))('%s %s', (id, _, m) => {
     const form = checkForm(answerTo(id), m.brand, m.text, m.asked);
@@ -71,6 +71,21 @@ test('"don\'t cancel" in three languages', () => {
     'না না, বাতিল কইরেন না', 'never asked to cancel', 'cancel koro na', 'order cancel na']) expect(refusesCancel(t), t).toBe(true);
   for (const t of ['lagbe na, cancel koren', 'cancel koren, lagbe na', "I don't want it. Cancel it", 'cancel it, not needed', 'আর লাগবে না, বাতিল করুন', 'cancel kore den', 'why not? cancel ORD-1',
     'power bank ta lagbe na, ORD-1005 cancel koren']) expect(refusesCancel(t), t).toBe(false);
+});
+
+test('only a part of an order', () => {
+  for (const t of ['cancel 1 of the 3 power banks', 'ORD-1005 theke 1 ta batil koren, baki 2 ta lagbe', '3 ta kurtir moddhe 1 ta chhera', '৩টা কুর্তির মধ্যে ১টা ছেঁড়া',
+    'Two of the four jars broke', 'cancel it, keep the rest', 'not the whole order please']) expect(meansPart(t), t).toBe(true);
+  for (const t of ['cancel ORD-1005', 'amar saree ta te ekta chhera ache', '3 diner moddhe taka den', 'I have only one order, cancel it', 'cancel all 3', 'refund ORD-2001 and ORD-2002', '৩ দিনের মধ্যে টাকা দেন',
+    'one of my friends told me to cancel']) expect(meansPart(t), t).toBe(false);
+  for (const t of ['ORD-1005 er lal ta batil koren, nil ta rakhen', 'লালটা বাতিল করেন, নীলটা রাখেন', 'adha order batil koren']) expect(meansPart(t), t).toBe(true);
+  for (const t of ['ORD-1051 cancel koren, baki taka kobe pabo?', 'I do not want a partial refund, refund the full order']) expect(meansPart(t), t).toBe(false);
+  // For a refund, the model's "part" counts only when the customer's words can mean it. For a cancel it always counts.
+  expect(check({ part_of_order: true }, 'ORD-1005 e duita disi, ekta cancel koren')).toMatchObject({ part_of_order: true });
+  expect(check({ actions: ['refund'], part_of_order: true }, 'ORD-1005 kharap, taka ferot den')).toMatchObject({ part_of_order: false });
+  expect(check({ part_of_order: true }, 'ORD-1005 cancel koren')).toMatchObject({ part_of_order: true });
+  expect(check({ part_of_order: undefined })).toMatchObject({ part_of_order: false });
+  expect(check({ part_of_order: 'yes' })).toHaveProperty('wrong');
 });
 
 test('the model never sees a phone number', () => {
@@ -132,7 +147,7 @@ describe('the reader when the model has problems', () => {
   afterEach(() => { warn.mockRestore(); });
 
   test('works: the form, the model, the version, the time and the cost are kept', async () => {
-    expect(await reader.read(message())).toEqual({ form: GOOD, model: 'm', promptVersion: 'v2', latencyMs: expect.any(Number), costUsd: 0.0001 });
+    expect(await reader.read(message())).toEqual({ form: GOOD, model: 'm', promptVersion: PROMPT_VERSION, latencyMs: expect.any(Number), costUsd: 0.0001 });
     expect(ask).toHaveBeenCalledWith(PROMPT, expect.stringContaining('cancel ORD-1005'), expect.any(AbortSignal));
   });
   test('one failure: a second try', async () => {

@@ -31,6 +31,8 @@ export interface HowToDecide {
   readMore?: boolean;
   /** No model read this message, only our word rules. They may answer questions, never change anything. */
   rulesMode?: boolean;
+  /** Every product that the text names. The form has room for one only. */
+  products?: string[];
 }
 
 const CHANGES: Wish[] = ['cancel', 'keep_order', 'address_change', 'return', 'refund'];
@@ -40,7 +42,7 @@ const isOpen = (o: Order) => o.status !== 'delivered' && o.status !== 'cancelled
 const isCash = (o: Order) => o.payment === 'COD';
 
 /** The whole decision. The same situation and form always give the same outcome. */
-export function decide(s: Situation, read: Form, { readMore = false, rulesMode = false }: HowToDecide = {}): Outcome {
+export function decide(s: Situation, read: Form, { readMore = false, rulesMode = false, products = [] }: HowToDecide = {}): Outcome {
   // The customer's own words win. If the model missed "ORD-9999", we must not cancel their only open order instead.
   const ids = orderIdsIn(s.message.text);
   const form = ids.length === 1 ? { ...read, order_id: ids[0]! } : read;
@@ -64,6 +66,14 @@ export function decide(s: Situation, read: Form, { readMore = false, rulesMode =
   if (!wishes.length) say(c, 'anything_else');
   // The form has room for one order ID, so with two of them we can't know which one to change.
   if (changes.length && ids.length > 1) return say(c, 'one_order_at_a_time');
+  // "Cancel the power bank and the earbuds": the same problem without order IDs, when both are orders of this customer.
+  if (changes.length && !ids.length && products.filter((p) => s.orders.some((o) => o.item === p)).length > 1) return say(c, 'one_order_at_a_time');
+  // We can only cancel or pay back a whole order. "Only 1 of the 3" must not become all three.
+  const part = form.part_of_order ? changes.find((w) => MONEY_BACK.includes(w)) : undefined;
+  if (part) {
+    forOneOrder(c, part, () => true, partOfOrder);
+    return c.out;
+  }
   if (changes.includes('cancel') && changes.length > 1) return say(c, 'which_change');
 
   for (const wish of wishes) WISH[wish](c);
@@ -93,6 +103,7 @@ const WISH: Record<Wish, (c: Case) => unknown> = {
 
 // ---------- message order ----------
 
+const MONEY_BACK: Wish[] = ['cancel', 'return', 'refund'];
 /** For each change: the newer wishes that it would undo. A newer question, or a newer wish for the same thing, is no conflict. */
 const UNDOES: Partial<Record<Wish, Wish[]>> = {
   cancel: ['keep_order', 'address_change'],
@@ -126,7 +137,10 @@ function isBlocked(c: Case, wish: Wish, order: Order | null): boolean {
 
 function undoes(wish: Wish, { form }: OtherMessage): boolean {
   if (!form || form.asks_about_someone_else || form.tries_to_change_rules) return false; // such a message changes nothing itself
-  return wishesOf(form).some((w) => UNDOES[wish]?.includes(w));
+  const wishes = wishesOf(form);
+  // "Cancel it", then "only 1 of the 3": the first one must not take the whole order any more.
+  if (form.part_of_order && MONEY_BACK.includes(wish) && wishes.some((w) => MONEY_BACK.includes(w))) return true;
+  return wishes.some((w) => UNDOES[wish]?.includes(w));
 }
 
 /** A message that names no order could mean any of them. */
@@ -298,6 +312,11 @@ function refund(c: Case, o: Order): void {
     hours && `The policy asks for a report within ${hours} hours of delivery.`,
   ].filter(Boolean).join(' '), c.policy.damage_photo_required ?? false);
   sayWaiting(c, o);
+}
+
+function partOfOrder(c: Case, o: Order): void {
+  toPerson(c, 'part_of_order', o, `The customer asks for ${c.form.actions.join(' and ').replaceAll('_', ' ')}, but only for a part of this order. `
+    + 'The system can only handle a whole order, so nothing was changed. Please read the message, and agree on the items and the amount with the customer.');
 }
 
 // ---------- shared ----------

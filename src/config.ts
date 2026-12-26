@@ -14,6 +14,10 @@ export interface Config {
   staffCookieSecure: boolean;
   /** Without it the app runs in rules mode: it answers simple questions, and a person does the rest. */
   cloudflare: { account: string; token: string } | null;
+  /** How many messages all copies together start to answer in a minute. The model allows 300 calls. */
+  messagesPerMinute: number;
+  /** How many copies of the app run. They share the limits of the model and of the payment provider. */
+  copies: number;
 }
 
 export const CONFIG = Symbol('CONFIG');
@@ -21,6 +25,12 @@ export const CONFIG = Symbol('CONFIG');
 function required(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name]?.trim();
   if (!value) throw new Error(`Missing setting ${name}`);
+  return value;
+}
+
+function readCount(env: NodeJS.ProcessEnv, name: string, other: number): number {
+  const value = Number(env[name]?.trim() || other);
+  if (!Number.isSafeInteger(value) || value < 1) throw new Error(`${name} must be a whole number above zero`);
   return value;
 }
 
@@ -57,5 +67,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dbRoleSecret: required(env, 'DB_ROLE_SECRET'),
     staffCookieSecure: readSecureCookie(env),
     cloudflare: readCloudflare(env),
+    messagesPerMinute: readCount(env, 'MESSAGES_PER_MINUTE', 240),
+    copies: readCount(env, 'APP_COPIES', 1),
   };
 }

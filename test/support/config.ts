@@ -23,6 +23,8 @@ export function testConfig(over: Partial<Config> = {}, database = TEMPLATE): Con
     dbRoleSecret: ROLE_SECRET,
     staffCookieSecure: true,
     cloudflare: null,
+    messagesPerMinute: 100_000,
+    copies: 1,
     ...over,
   };
 }

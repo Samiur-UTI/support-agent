@@ -3,8 +3,8 @@
 Written by `npm run test:kill` after a full run. Do not edit it by hand.
 
 - **Result:** passed, no violations
-- **Date:** 2026-12-25 09:31 UTC, 3 min 43 s
-- **Commit:** b479af6
+- **Date:** 2026-12-26 11:47 UTC, 3 min 46 s
+- **Commit:** 61bce5e, with uncommitted changes
 - **Computer:** Node v24.13.1 on win32, PostgreSQL 16
 
 ## What was killed
@@ -25,12 +25,12 @@ The leases and waiting times were the real ones.
 
 | Point | Kills | Proven | Orders | Confirmed | Found by lookup | With a person | Refunded twice | Violations |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A | 20 | 20 | 20 | 20 | 7 | 0 | 0 | 0 |
+| A | 20 | 20 | 20 | 20 | 5 | 0 | 0 | 0 |
 | B | 20 | 20 | 20 | 20 | 0 | 0 | 0 | 0 |
-| C | 20 | 20 | 138 | 138 | 39 | 0 | 0 | 0 |
-| D | 20 | 20 | 51 | 51 | 34 | 0 | 0 | 0 |
-| E | 20 | 20 | 29 | 29 | 27 | 0 | 0 | 0 |
-| **All** | 100 | 100 | 258 | 258 | 107 | 0 | 0 | 0 |
+| C | 20 | 20 | 155 | 155 | 39 | 0 | 0 | 0 |
+| D | 20 | 20 | 32 | 32 | 31 | 0 | 0 | 0 |
+| E | 20 | 20 | 29 | 29 | 25 | 0 | 0 | 0 |
+| **All** | 100 | 100 | 256 | 256 | 100 | 0 | 0 | 0 |
 
 - **Proven:** the process ended with SIGKILL, and right after that the database and the provider both showed the state that belongs to this point.
 - **Found by lookup:** the answer was lost, and the app found the refund in the provider's list after the restart. It did not pay again.

@@ -68,11 +68,16 @@ export function listPage(staff: Staff, refunds: RefundRow[], tasks: TaskRow[], n
   return page('To do', html`
 ${notice(news)}
 ${report && reportWarning(report)}
-<h2>Refunds (${refunds.length})</h2>
+<h2>Refunds (${refunds[0]?.waiting ?? 0})</h2>
+${oldestOnly(refunds)}
 ${refunds.length ? refunds.map((r) => refundCard(staff, r)) : html`<p>No refund needs you.</p>`}
-<h2>Tasks (${tasks.length})</h2>
+<h2>Tasks (${tasks[0]?.waiting ?? 0})</h2>
+${oldestOnly(tasks)}
 ${tasks.length ? tasks.map((t) => taskCard(staff, t)) : html`<p>No open task.</p>`}`, staff);
 }
+
+const oldestOnly = (cards: { waiting: number }[]) =>
+  cards[0] && cards[0].waiting > cards.length && html`<p>These are the oldest ${cards.length}. The next ones appear when these are done.</p>`;
 
 function orderFacts(o: OrderFacts): SafeHtml {
   return html`

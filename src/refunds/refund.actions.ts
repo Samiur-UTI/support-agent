@@ -96,18 +96,19 @@ export class RefundActions {
        where brand = $1 and order_id = $2 and state = 'needs_review'`, [username, note], tellCustomer);
   }
 
-  /** Refunds that wait for a person, and refunds that should have been finished by now. */
-  list(brand: string): Promise<RefundForStaff[]> {
+  /** Refunds that wait for a person, and refunds that should have been finished by now. The oldest first. */
+  list(brand: string, limit = 1_000): Promise<(RefundForStaff & { waiting: number })[]> {
     // Not measured from updated_at: every retry moves that, so a refund that keeps failing would never show up.
-    return this.db.asStaff(brand, async (tx) => (await tx.query<RefundForStaff>(`
+    return this.db.asStaff(brand, async (tx) => (await tx.query<RefundForStaff & { waiting: number }>(`
       select brand, order_id, phone, amount_bdt, language, state, reason, note, attempts, approved_by, created_at, ${PHOTO_TO_CHECK} as photo_to_check,
-             uncertain or attempts > 0 or coalesce(note like '%' || $2 || '%', false) as may_already_be_paid
+             uncertain or attempts > 0 or coalesce(note like '%' || $2 || '%', false) as may_already_be_paid,
+             count(*) over ()::int as waiting
         from refunds
        where brand = $1
          and (state in ('awaiting_approval', 'needs_review')
               or (state in ('ready', 'sending', 'unknown')
                   and coalesce(approved_at, created_at) < now() - $3 * interval '1 minute'))
-       order by created_at, order_id`, [brand, PROVIDER_ALREADY_SHOWS, STUCK_MINUTES])).rows);
+       order by created_at, order_id limit $4`, [brand, PROVIDER_ALREADY_SHOWS, STUCK_MINUTES, limit])).rows);
   }
 
   /** Runs one conditional update, and saves the audit row (and the customer's news) in the same transaction. */
