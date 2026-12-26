@@ -2,7 +2,7 @@
 
 **12 of 60 orders were refunded twice, and BDT 16,510 was paid out by mistake. Yes, it can happen again, until the change below is live.**
 
-This covers the log from 02:00 to 02:27. Finance found the problem the same day. The log shows no alert. The **worker** is the program that handles customer messages and requests refunds; two copies were running. The **queue** hands each message to a worker. The **provider** is the payment company that sends the money.
+This covers the log from 02:00 to 02:27 (counted by `docs/evidence/`). Finance found the problem; the log shows no alert. The **worker** is the program that handles customer messages and requests refunds; two copies were running. The **queue** hands each message to a worker. The **provider** is the payment company that sends the money.
 
 ## What happened
 
@@ -12,7 +12,7 @@ This covers the log from 02:00 to 02:27. Finance found the problem the same day.
 
 ## Root causes
 
-1. **Nothing recorded that a refund had started, and the provider got no idempotency key.** This is behind all 12 orders.
+1. **Nothing recorded that a refund had started, and the log shows no idempotency key.** This is behind all 12 orders.
 2. **The worker waits 5 seconds, but the provider can need 8,** and a timeout was read as a failure.
 3. **The queue waits 30 seconds, but the model took 41,** and the model call had no time limit.
 4. **Nobody checked right before paying** that the message was still the worker's and the order unpaid.
@@ -22,15 +22,15 @@ This covers the log from 02:00 to 02:27. Finance found the problem the same day.
 
 1. Pause automatic refunds, not only the retry.
 2. Get the provider's full list for that night and compare it with our orders.
-3. Give finance the confirmed cases. They decide what to recover. Customers did nothing wrong.
+3. Give finance the confirmed cases. They decide what to recover.
 
 ## The change that stops it
 
 **1. When a worker picks up a message: one refund record per brand and order.** The database allows only one, and it is saved before any payment call. Each pickup also gets a new claim number, so a worker that was too slow can save nothing. This stops the five two-worker cases.
 
-**2. When the worker calls the provider: one idempotency key per refund.** It is made from the brand and order ID, so a retry sends the same key, and the provider returns the first refund and does not pay again. This stops the seven timeout cases.
+**2. When the worker calls the provider: one idempotency key per refund.** It is made from the brand and order ID, so a retry sends the same key, and the provider returns the first refund instead of paying again. This stops the seven timeout cases.
 
-On the provider's test version we sent two calls at once for 40 orders: with a key none was paid twice, without a key all 40 were. The provider must confirm that the real service does the same, and for how long.
+On the provider's test version we sent two calls at once for 40 orders: with a key none was paid twice, without a key all 40 were. The provider must confirm this for the real service: for how long, and also while the first request is still running, as here.
 
 - **Wait 20 seconds for a payment answer, not 5.** Ten would cover this incident, but the test version can take 12.
 - **Stop the model after 12 seconds,** well inside the queue's 30.
@@ -40,5 +40,6 @@ The new support agent does all of this. Stopped by force 100 times in tests, it 
 
 ## What we do not know yet
 
-- **The seven timeout cases are inferred** from the log and the provider's own statement. The five others are visible in the log. Check all 12 against the provider's records.
-- **The rest of the night,** because the log ends at 02:27, **and the brand of each order,** because the log does not name it. Scripts: `docs/evidence/`.
+- **The seven timeout cases** follow from the provider's statement. The log shows both payments of the other five.
+- **How many customers and which brands:** the log names only orders. **The night after 02:27.**
+- **Why the worker that paid first never marked the message as done,** in all five.

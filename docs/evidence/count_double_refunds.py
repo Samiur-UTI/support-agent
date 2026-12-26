@@ -10,6 +10,7 @@ for line in open(sys.argv[1], encoding="utf-8"):
 pays = collections.defaultdict(list)
 receives = collections.defaultdict(list)
 acks = collections.Counter()
+acked_by = {}
 for at, worker, event, f in lines:
     if event.startswith("payment."):
         pays[f["order"]].append((at, worker, event, f))
@@ -17,6 +18,7 @@ for at, worker, event, f in lines:
         receives[f["msg"]].append((at, worker, f["order"]))
     if event == "queue.ack":
         acks[f["msg"]] += 1
+        acked_by[f["msg"]] = worker
 
 print(f"{len(lines)} lines, {lines[0][0]:%H:%M:%S} to {lines[-1][0]:%H:%M:%S}, {len(pays)} orders, {len(receives)} messages")
 groups = {"timeout, then retry": [], "two workers": []}
@@ -47,6 +49,8 @@ slow = [(f["msg"], int(f["latency_ms"])) for _, _, event, f in lines if event ==
 print(f"\nmodel: slowest normal answer {max(ms for _, ms in slow if ms < 30_000):,} ms; over 30 s: {[s for s in slow if s[1] >= 30_000]}")
 again = {m: r for m, r in receives.items() if len(r) > 1}
 print(f"given out twice by the queue: {', '.join(f'{r[0][2]} after {(r[1][0] - r[0][0]).seconds} s' for r in again.values())}")
+first_marked = sum(pays[r[0][2]][0][1] == acked_by.get(m) for m, r in again.items())
+print(f"of those {len(again)}, the worker that paid first marked the message as done: {first_marked}")
 several = [o for o, n in collections.Counter(r[0][2] for r in receives.values()).items() if n > 1]
 print(f"orders with more than one message: {several or 'none'}; messages never finished: {[m for m in receives if not acks[m]] or 'none'}")
 errors = collections.Counter(e[3]["error"] for p in pays.values() for e in p if e[2] == "payment.error")
