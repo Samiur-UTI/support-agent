@@ -88,7 +88,7 @@ if (missing.length) {
   process.exit(1);
 }
 
-console.log('This demo inserts its own small refunds straight into the database, because the message rules come later.');
+console.log('This demo puts its own small refunds straight into the database, so it needs no customer message and no AI model.');
 console.log('From there on, everything is the real app, the real database and the unchanged payment mock.\n');
 console.log('Waiting for a refund that the provider has paid while our app still waits for the answer...');
 const orderId = await findStalledRefund();
