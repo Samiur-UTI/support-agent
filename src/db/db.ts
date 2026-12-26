@@ -30,6 +30,8 @@ export class Db implements OnApplicationShutdown {
         });
         // A lost idle connection must not stop the app. The next query opens a new one.
         pool.on('error', (e) => console.error(`Idle ${role} connection lost: ${e.message}`));
+        // The same for one in use: its query fails and the caller hears about it, but without a listener Node would stop the app.
+        pool.on('connect', (c) => c.on('error', (e) => console.error(`Busy ${role} connection lost: ${e.message}`)));
         return [role, pool];
       }),
     ) as Record<Role, Pool>;
