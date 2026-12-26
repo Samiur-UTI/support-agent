@@ -5,7 +5,8 @@ import { MAX_TEXT, type Notice, type RefundAction, STATE_WORDS, when } from './n
 import { SETTING_NAMES } from '../policy/settings.js';
 import { MAX_CHANGES, type PolicyRow } from './policy-admin.js';
 import type { AuditPage, AuditRow } from './audit.data.js';
-import type { OrderFacts, OutboxRow, RefundRow, TaskRow } from './staff.data.js';
+import type { Problem, ProblemKind } from '../refunds/daily.report.js';
+import type { OrderFacts, OutboxRow, RefundRow, ReportRow, TaskRow } from './staff.data.js';
 import type { TestCustomer } from './test-customers.js';
 
 const PROBLEM_WORDS: Record<string, string> = {
@@ -32,7 +33,7 @@ function page(title: string, body: SafeHtml, staff?: Staff): SafeHtml {
 <body>
 ${staff && html`<header>
 <strong>${BRAND_NAMES[staff.brand] ?? staff.brand}</strong>
-<nav><a href="/staff">To do</a> <a href="/staff/outbox">Messages sent</a> <a href="/staff/audit">History</a> <a href="/staff/policies">Policies</a> <a href="/staff/test-customers">Test customers</a></nav>
+<nav><a href="/staff">To do</a> <a href="/staff/outbox">Messages sent</a> <a href="/staff/audit">History</a> <a href="/staff/reports">Daily report</a> <a href="/staff/policies">Policies</a> <a href="/staff/test-customers">Test customers</a></nav>
 <form method="post" action="/staff/logout">${csrf(staff)}<span>${staff.username}</span> <button>Log out</button></form>
 </header>`}
 <main>
@@ -63,9 +64,10 @@ export function errorPage(text: string): SafeHtml {
   return page('That did not work', html`<p class="bad">${text}</p><p><a href="/staff">Open the list</a></p>`);
 }
 
-export function listPage(staff: Staff, refunds: RefundRow[], tasks: TaskRow[], news: Notice | null): SafeHtml {
+export function listPage(staff: Staff, refunds: RefundRow[], tasks: TaskRow[], news: Notice | null, report?: ReportRow): SafeHtml {
   return page('To do', html`
 ${notice(news)}
+${report && reportWarning(report)}
 <h2>Refunds (${refunds.length})</h2>
 ${refunds.length ? refunds.map((r) => refundCard(staff, r)) : html`<p>No refund needs you.</p>`}
 <h2>Tasks (${tasks.length})</h2>
@@ -173,6 +175,39 @@ ${csrf(staff)}
 <button>Don’t accept</button>
 </form>
 </div>`;
+}
+
+function reportWarning(r: ReportRow): SafeHtml | null {
+  const text = r.problems.length ? `${r.problems.length} refund${r.problems.length === 1 ? '' : 's'} in the daily report of ${r.day} need${r.problems.length === 1 ? 's' : ''} a check.`
+    : r.late ? `There is no daily refund report since ${r.day}.` : null;
+  return text ? html`<p class="bad">${text} <a href="/staff/reports">Open the daily report</a></p>` : null;
+}
+
+const PROBLEM_KINDS: Record<ProblemKind, string> = {
+  paid_twice: 'The provider paid more than once',
+  paid_not_confirmed: 'The provider paid, but this refund is not confirmed here',
+  not_at_provider: 'Confirmed here, but the provider shows no payment',
+  other_payment: 'The provider shows another amount or another payment number',
+  not_finished: 'Still not finished after more than an hour',
+};
+
+export function reportsPage(staff: Staff, reports: ReportRow[]): SafeHtml {
+  return page('Daily refund report', html`
+<p>Every morning from 06:00 the system asks the payment provider what it paid for each refund of the last 7 days and each unfinished one. It changes nothing: you decide what to do. It cannot see payments for orders that have no refund here.</p>
+${reports.length ? reports.map(reportCard) : html`<p>No report yet.</p>`}`, staff);
+}
+
+function reportCard(r: ReportRow): SafeHtml {
+  return html`<article class="card">
+<h3>${r.day}</h3>
+<p class="${r.problems.length ? 'bad' : 'good'}">${r.problems.length ? `To check: ${r.problems.length}` : 'Everything matches'}</p>
+<dl class="wide">
+${fact('Refunds checked', String(r.checked))}
+${fact('Confirmed by us', money(r.confirmed_bdt))}
+${fact('Paid by the provider', money(r.provider_bdt))}
+</dl>
+${r.problems.map((p: Problem) => html`<p class="warn"><strong>${p.order_id}</strong>: ${PROBLEM_KINDS[p.kind] ?? p.kind}. Ours ${money(p.ours_bdt)}, provider ${money(p.provider_bdt)}.</p>${historyLink(p.order_id)}`)}
+</article>`;
 }
 
 export function outboxPage(staff: Staff, rows: OutboxRow[]): SafeHtml {

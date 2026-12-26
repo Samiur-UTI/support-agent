@@ -6,6 +6,7 @@ import { HealthController } from './health.controller.js';
 import { PaymentsClient } from './payments/payments.client.js';
 import { CloudflareModel } from './reader/model.js';
 import { Reader } from './reader/reader.js';
+import { DailyReport } from './refunds/daily.report.js';
 import { RefundActions } from './refunds/refund.actions.js';
 import { RefundWorker } from './refunds/refund.worker.js';
 import { AuditData } from './staff/audit.data.js';
@@ -34,7 +35,7 @@ export class AppModule implements NestModule {
       module: AppModule,
       controllers: [HealthController, WebhookController, LoginController, StaffController],
       providers: [
-        { provide: CONFIG, useValue: config }, Db, PaymentsClient, MessagesStore, RefundWorker, RefundActions, MessageProcessor, MessagePickup,
+        { provide: CONFIG, useValue: config }, Db, PaymentsClient, MessagesStore, RefundWorker, DailyReport, RefundActions, MessageProcessor, MessagePickup,
         StaffLogin, StaffData, AuditData, Returns, TestCustomers, PolicyAdmin,
         ...(decider ? [{ provide: DECIDER, useValue: decider }] : []),
       ],

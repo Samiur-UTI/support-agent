@@ -13,7 +13,8 @@ export const RINA = '+8801711000001';
 export async function refundSetup(paymentsUrl?: string) {
   const { name, owner, drop } = await freshDatabase();
   const provider = new ScriptedProvider();
-  const config = testConfig({ paymentsUrl: paymentsUrl ?? (await provider.start()) }, name);
+  const providerUrl = paymentsUrl ?? (await provider.start());
+  const config = testConfig({ paymentsUrl: providerUrl }, name);
   const db = new Db(config);
 
   /** Two of these behave like two copies of the app. */
@@ -27,13 +28,13 @@ export async function refundSetup(paymentsUrl?: string) {
   const actions = new RefundActions(db, new PaymentsClient(config));
 
   return {
-    owner, db, provider, actions, newWorker, worker: newWorker(),
+    owner, db, provider, providerUrl, actions, newWorker, worker: newWorker(),
     close: async () => { await db.onApplicationShutdown(); if (!paymentsUrl) await provider.close(); await drop(); },
   };
 }
 
 export async function clean(owner: Client): Promise<void> {
-  await owner.query('truncate orders, messages, refunds, tasks, audit, outbox, markers, staff_sessions, staff_accounts, policies cascade');
+  await owner.query('truncate orders, messages, refunds, tasks, audit, outbox, markers, staff_sessions, staff_accounts, policies, refund_reports cascade');
   await owner.query(`insert into staff_accounts (username, brand, password_hash)
                      values ('nadia', 'aurora', 'x'), ('tariq', 'aurora', 'x'), ('bina', 'bytekart', 'x')`);
 }

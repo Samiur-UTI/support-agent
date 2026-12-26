@@ -8,7 +8,7 @@ import {
 } from './http.js';
 import { type Staff, StaffLogin } from './login.js';
 import { MAX_TEXT, type Notice, packNotice, policyNotice, type RefundAction, refundNotice, returnNotice, taskNotice, TOO_LONG, unpackNotice } from './notices.js';
-import { auditPage, listPage, outboxPage, policiesPage, testCustomersPage } from './pages.js';
+import { auditPage, listPage, outboxPage, policiesPage, reportsPage, testCustomersPage } from './pages.js';
 import { PolicyAdmin } from './policy-admin.js';
 import { Returns } from './returns.js';
 import { StaffData } from './staff.data.js';
@@ -36,8 +36,8 @@ export class StaffController {
   @Get()
   async list(@Req() req: StaffRequest, @Res() res: StaffResponse) {
     const staff = req.staff!;
-    const [refunds, tasks] = await Promise.all([this.data.refunds(staff.brand), this.data.openTasks(staff.brand)]);
-    sendPage(res, listPage(staff, refunds, tasks, this.takeNotice(req, res)));
+    const [refunds, tasks, [report]] = await Promise.all([this.data.refunds(staff.brand), this.data.openTasks(staff.brand), this.data.reports(staff.brand, 1)]);
+    sendPage(res, listPage(staff, refunds, tasks, this.takeNotice(req, res), report));
   }
 
   @Post('refunds/:orderId/approve')
@@ -83,6 +83,11 @@ export class StaffController {
   @Get('outbox')
   async outbox(@Req() req: StaffRequest, @Res() res: StaffResponse) {
     sendPage(res, outboxPage(req.staff!, await this.data.outbox(req.staff!.brand)));
+  }
+
+  @Get('reports')
+  async showReports(@Req() req: StaffRequest, @Res() res: StaffResponse) {
+    sendPage(res, reportsPage(req.staff!, await this.data.reports(req.staff!.brand)));
   }
 
   /** The search is part of the address, and addresses end up in logs. So it takes order and event IDs, never a phone number. */
