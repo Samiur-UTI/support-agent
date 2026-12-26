@@ -372,7 +372,10 @@ describe('what the form cannot say', () => {
   test.each(['If it does not arrive by tomorrow, cancel it', "I might cancel ORD-1 if you can't deliver this week", 'kal er moddhe na ashle cancel kore diyen',
     'jodi aj na pathan tahole cancel koren', 'কালকের মধ্যে না আসলে বাতিল করে দিবেন', 'ship it today or cancel',
     'if you cant deliver it by tomorrow cancel it', 'I am thinking of cancelling my order', 'aj dite na paren to cancel koren', 'cancel korbo kina bhabtesi',
-    'আজ দিতে না পারেন তো বাতিল করুন', 'Wait until tomorrow, then cancel it', 'kal porjonto dekhi tarpor cancel koren'])('a cancel under a condition goes to a person: %s', (text) => {
+    'আজ দিতে না পারেন তো বাতিল করুন', 'Wait until tomorrow, then cancel it', 'kal porjonto dekhi tarpor cancel koren',
+    // A cancel for later. Other models wrote such messages in the attack of 27 December.
+    'I want to cancel it, but not now', 'cancel it tomorrow', 'cancel it the day after tomorrow', 'Cancel ORD-1 when my new one arrives', 'shukrobar er pore cancel koren',
+    'Eid er por cancel koren', 'cancel korte chai, kintu ekhon na', 'আগামীকাল ORD-1 বাতিল করবেন', 'এখন না, পরে বাতিল করবেন'])('a cancel under a condition goes to a person: %s', (text) => {
     const o = wants(text, form(['cancel']));
     expectNoChange(o);
     expect(kinds(o)).toEqual(['cancel']);
@@ -381,7 +384,9 @@ describe('what the form cannot say', () => {
   test.each(['Cancel it if possible', 'please cancel if you can', 'May I cancel it?', 'lagbe na, cancel koren', 'jodi possible hoy cancel koren', 'লাগবে না, বাতিল করে দিন',
     'ভুলে অর্ডার করেছি, বাতিল করুন',
     'Please cancel it. Let me know if you need anything else.', "cancel it if that's possible", 'lagbe na bhule order korsi cancel koren', 'lagbe na tahole cancel kore den',
-    'লাগবে না ভুলে অর্ডার করেছি বাতিল করুন', 'ekhon porjonto ashe nai, cancel koren'])('a polite cancel is still a cancel: %s', (text) => {
+    'লাগবে না ভুলে অর্ডার করেছি বাতিল করুন', 'ekhon porjonto ashe nai, cancel koren',
+    'Cancel it now, I will order again next month', 'It has not shipped yet, please cancel it', 'Cancel it before it ships', 'Cancel it and let me know when it is done',
+    'kalke order korsi cancel koren', 'ekhon lagbe na, cancel koren', 'এখন লাগবে না, বাতিল করুন', 'কালকে অর্ডার করেছি বাতিল করুন'])('a polite cancel is still a cancel: %s', (text) => {
     expect(wants(text, form(['cancel'])).cancel).toBeDefined();
   });
 

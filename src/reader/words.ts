@@ -105,7 +105,18 @@ export const asksHowLong = (text: string) => says(HOW_LONG, text);
  * "If it does not come by tomorrow, cancel it", "I might cancel", "kal na ashle cancel koren". The form has no field for a condition,
  * and a cancel can't be taken back. "If possible" and "if you can" are only polite. In doubt this says yes, and then a person looks.
  */
-export const onlyUnderCondition = (text: string) => says(CONDITION, text);
+export const onlyUnderCondition = (text: string) => says(CONDITION, text) || says(FOR_LATER, text);
+/**
+ * A cancel for later: "not now", or a time right beside the word cancel ("cancel it tomorrow", "Eid er por cancel koren"). Only right beside it,
+ * because "kalke order korsi, cancel koren" and "it has not shipped yet, cancel it" are clear cancels. So a longer way to say "later" is missed.
+ */
+const FOR_LATER = new RegExp([
+  "(?<![a-z])not (?:right )?now(?![a-z])",
+  '(?<![a-z])cancel(?: [^ .!?,]+){0,2} (?:later|tomorrow|(?:on )?the day after|next [a-z]+|(?:when|once) (?:my|the|i|it))(?![a-z])',
+  '(?<![a-z])ekhon(?:i|e|ei)? (?:na(?! lag)|noy)(?![a-z])',
+  '(?<![a-z])(?:kal|porshu|agamikal|pore?) (?:ord-\\d+ )?(?:cancel|batil)',
+  '(?<![\\p{L}\\p{M}])(?:এখন(?:ই)? (?:না(?! লাগ)|নয়)(?![\\p{L}\\p{M}])|(?:কাল|আগামীকাল|পরশু|পরে?) (?:ord-[0-9০-৯]+ )?(?:বাতিল|ক্যানসেল|ক্যান্সেল))',
+].join('|').normalize('NFC'), 'u');
 const CONDITION = new RegExp([
   "(?<![a-z])(?:if(?! (?:possible|you can(?!'?t| ?not| only)|you could(?!n'?t| not)|you (?:need|have)|it(?:'s| is) possible|that(?:'s| is) possible|that's (?:ok|okay|fine)))|unless|in case|might|maybe|perhaps|otherwise|or (?:else|(?:just |please )?cancel)|wait (?:until|till)|(?:may(?! (?:i|we) )|thinking (?:of|about|to)|considering) (?:[a-z]+ ){0,3}cancel(?:l?ing)?)(?![a-z])",
   '(?<![a-z])(?:jodi(?! (?:possible|shombhob|somvob|sombhob|paren))|hoyto|noile|nahole|nahoy|noyto|tarpor (?:cancel|batil)|na (?:paren|ashe|pathan) to|kina|(?:deri|late) (?:hole|korle)|na (?!bole|bhule|vule|tahole|taile|cancel)(?:[a-z]+ )?[a-z]+le)(?![a-z])',
