@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { type Decision, finishMessage, type HeldMessage } from '../src/webhook/finish.js';
+import { Gate } from '../src/webhook/gate.js';
 import { MessagesStore } from '../src/webhook/messages.store.js';
 import { lockCustomer } from '../src/db/lock.js';
 import { MessagePickup } from '../src/webhook/pickup.js';
@@ -25,7 +26,7 @@ const expireLease = () => s.owner.query(`update messages set next_at = now() - i
 const READING = { form: { language: 'banglish' }, model: 'test-model', promptVersion: 'v1', latencyMs: 12, costUsd: 0.0001 };
 /** The real processor and pickup around a decider that the test controls. */
 const pickupWith = (decide: Decider['decide'], read: Decider['read'] = async () => READING) =>
-  new MessagePickup(s.db, new MessageProcessor(s.db, { read, decide }));
+  new MessagePickup(s.db, new MessageProcessor(s.db, { read, decide }), new Gate(testConfig()));
 
 const DECISION: Decision = {
   reply: 'We saved your request.', actions: [{ type: 'refund_request' }], policyVersion: 2,
@@ -89,7 +90,7 @@ describe('pickup', () => {
     await module.close();
     await save();
     await expireLease();
-    expect(await new MessagePickup(s.db, new MessageProcessor(s.db)).step()).toBe(false);
+    expect(await new MessagePickup(s.db, new MessageProcessor(s.db), new Gate(testConfig())).step()).toBe(false);
     expect(await rows('messages')).toMatchObject([{ attempts: 0, lease_token: '0' }]);
   });
 

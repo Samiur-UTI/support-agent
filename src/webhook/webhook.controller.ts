@@ -1,10 +1,11 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
-  Body, ConflictException, Controller, ForbiddenException, Headers, HttpStatus, Inject, Post, Res,
+  Body, ConflictException, Controller, ForbiddenException, Headers, HttpException, HttpStatus, Inject, Post, Res,
   ServiceUnavailableException, UnauthorizedException, UnprocessableEntityException,
 } from '@nestjs/common';
 import { CONFIG, type Config } from '../config.js';
 import { type CustomerMessage, readEvent } from './event.js';
+import { Gate } from './gate.js';
 import { holdingReply } from './holding.js';
 import { MessagesStore, type SavedMessage } from './messages.store.js';
 import { MessageProcessor } from './process.js';
@@ -28,6 +29,7 @@ export class WebhookController {
   constructor(
     @Inject(MessagesStore) private readonly messages: MessagesStore,
     @Inject(MessageProcessor) private readonly processor: MessageProcessor,
+    @Inject(Gate) private readonly gate: Gate,
     @Inject(CONFIG) private readonly config: Config,
   ) {}
 
@@ -50,19 +52,28 @@ export class WebhookController {
     const read = readEvent(event, brand);
     if ('problems' in read) throw new UnprocessableEntityException({ message: 'The message has mistakes', problems: read.problems });
 
-    let saved: Awaited<ReturnType<MessagesStore['save']>>;
+    if (this.gate.tooManyFrom(brand, read.message.phone, read.message.eventId)) {
+      throw new HttpException('Too many messages from this customer in one minute. This one was not saved. Please send it again later', HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    const place = this.processor.ready ? this.gate.enter(brand) : null;
+    const queued = this.processor.ready && !place;
+    let saved: Awaited<ReturnType<MessagesStore['save']>> | undefined;
     try {
-      saved = await this.messages.save(read.message);
+      saved = await this.messages.save(read.message, queued);
     } catch (e) {
       // Only the message: the error's other fields can hold the customer's text.
       console.error(`Could not save a message: ${(e as Error).message}`);
       throw new ServiceUnavailableException('The message was not saved. Please send the same event again');
+    } finally {
+      // An error, a clash or a copy: there is nothing to answer here.
+      if (place && !(typeof saved === 'object' && saved.isNew)) this.gate.giveBack(place);
     }
     if (saved === 'clash') throw new ConflictException('This event_id was already used for a different message');
 
     let answer: SavedMessage;
     try {
-      answer = await this.waitForAnswer(read.message, saved);
+      answer = queued && saved.isNew ? saved : await this.waitForAnswer(read.message, saved, queued);
     } catch (e) {
       // No holding text here: we could not write down that the real answer must follow it.
       console.error(`Could not look for the answer: ${(e as Error).message}`);
@@ -81,12 +92,12 @@ export class WebhookController {
   }
 
   /** The request that saved the message also answers it. Every other copy only looks whether the answer is there. */
-  private async waitForAnswer(message: CustomerMessage, saved: SavedMessage & { isNew: boolean }): Promise<SavedMessage> {
+  private async waitForAnswer(message: CustomerMessage, saved: SavedMessage & { isNew: boolean }, rush: boolean): Promise<SavedMessage> {
     if (saved.state === 'done') return saved;
     const { answerMs, lookMs } = this.timings;
     if (this.processor.ready && saved.isNew) {
-      await atMost(answerMs, this.answer(message));
-    } else if (this.processor.ready) {
+      await atMost(answerMs, this.answer(message).finally(() => this.gate.leave()));
+    } else if (this.processor.ready && !rush) { // in a rush, looking again and again would take the connections that the answers need
       for (const until = Date.now() + answerMs; Date.now() < until; ) {
         await sleep(lookMs);
         const now = await this.messages.find(message);

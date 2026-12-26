@@ -51,7 +51,7 @@ const RECENT = `where updated_at > now() - interval '7 days' or state not in ('c
  */
 @Injectable()
 export class DailyReport implements BeforeApplicationShutdown {
-  readonly timings = { everyMs: 5 * 60_000 };
+  readonly timings = { everyMs: 5 * 60_000, askAgainMs: 2_000 };
   private readonly stopping = new AbortController();
   private running: Promise<void> | null = null;
 
@@ -102,11 +102,11 @@ export class DailyReport implements BeforeApplicationShutdown {
       if (!report) continue;
       if (this.stopping.signal.aborted) return false;
       let ours = listed;
-      let paid = await this.payments.lookup(ours.brand, ours.order_id);
+      let paid = await this.ask(ours);
       if (paid && compare(ours, paid)) {
         // The refund may have moved on since we read the list, so look at both sides once more.
         ours = await this.reload(ours);
-        paid = await this.payments.lookup(ours.brand, ours.order_id);
+        paid = await this.ask(ours);
       }
       if (!paid) {
         console.error('Daily refund report: the provider did not answer, so there is no report yet');
@@ -127,6 +127,15 @@ export class DailyReport implements BeforeApplicationShutdown {
     });
     for (const [brand, r] of reports) if (r.problems.length) console.error(`Daily refund report: ${r.problems.length} problems for ${brand}`);
     return true;
+  }
+
+  /** One lost answer among thousands must not throw the whole report away. */
+  private async ask(r: RefundToCheck): Promise<ProviderRefund[] | null> {
+    for (let left = 2; ; left -= 1) {
+      const paid = await this.payments.lookup(r.brand, r.order_id);
+      if (paid || !left || this.stopping.signal.aborted) return paid;
+      await sleep(this.timings.askAgainMs, undefined, { signal: this.stopping.signal }).catch(() => {});
+    }
   }
 
   private reload(r: RefundToCheck): Promise<RefundToCheck> {

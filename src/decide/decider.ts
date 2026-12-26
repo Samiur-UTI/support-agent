@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { productsIn } from '../reader/words.js';
 import { writeReply } from '../replies/writer.js';
 import type { Decision } from '../webhook/finish.js';
 import type { Form } from '../webhook/form.js';
@@ -13,7 +14,7 @@ export class ShopDecider implements Decider {
   async decide(tx: PoolClient, message: SavedCustomerMessage, reading: Reading, readMore: boolean): Promise<Decision> {
     const form = reading.form as unknown as Form; // checked before it was saved
     const situation = await loadSituation(tx, message);
-    const outcome = decide(situation, form, { readMore, rulesMode: reading.model === RULES_MODE });
+    const outcome = decide(situation, form, { readMore, rulesMode: reading.model === RULES_MODE, products: productsIn(message.brand, message.text) });
     const policyVersion = situation.policy?.version ?? null;
     const { reply, missing } = this.write(message.brand, form.language, outcome.lines);
     // The customer hears "a colleague will reply" instead. So a colleague has to know about it.

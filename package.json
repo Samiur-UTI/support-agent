@@ -16,6 +16,7 @@
     "model:record": "npm run build && node eval/record.ts",
     "live": "node eval/live.ts",
     "test:kill": "npm run build && node test/kill/run.ts",
+    "test:storm": "npm run build && node test/load/storm.ts",
     "test:load": "npm run build && node test/load/run.ts",
     "demo-kill": "node scripts/demo-kill.mjs"
   },

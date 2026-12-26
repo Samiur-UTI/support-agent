@@ -1,5 +1,6 @@
 import { type BeforeApplicationShutdown, Inject, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
+import { CONFIG, type Config } from '../config.js';
 import { Db } from '../db/db.js';
 import { PaymentsClient, type ProviderRefund } from '../payments/payments.client.js';
 import { PROVIDER_ALREADY_SHOWS, type RefundFacts, type RefundState, tellCustomer, writeAudit } from './refund.records.js';
@@ -21,7 +22,7 @@ interface Change {
   uncertain?: boolean;
 }
 
-const SLOTS = 4; // refunds in flight at once
+const SLOTS = 4; // refunds in flight at once, in all copies of the app together
 const MAX_ATTEMPTS = 8;
 const MARKER_BRAND = 'internal-test';
 const MARKER_TRIES = 30;
@@ -43,8 +44,11 @@ export class RefundWorker implements BeforeApplicationShutdown {
     afterErrorMs: 1_000,
     lookupRetryMs: 2_000,
     markerRetryMs: 300,
-    /** Longer after every refusal, and random so that four slots don't knock at the same moment. */
-    backoffMs: (attempt: number) => 300 + Math.random() * 1_000 * attempt,
+    /**
+     * Twice as long after every refusal, up to a minute, so eight attempts survive an outage of about a minute.
+     * Random, so that four slots don't knock at the same moment.
+     */
+    backoffMs: (attempt: number) => Math.min(60_000, 500 * 2 ** attempt) * (0.5 + Math.random() / 2),
   };
 
   private slots: Promise<void>[] = [];
@@ -54,13 +58,14 @@ export class RefundWorker implements BeforeApplicationShutdown {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(PaymentsClient) private readonly payments: PaymentsClient,
+    @Inject(CONFIG) private readonly config: Pick<Config, 'copies'> = { copies: 1 },
   ) {}
 
   /** Called by main.ts, not by Nest, so tests that only need the web part have no worker running. */
   start(): void {
     if (this.slots.length) return;
     this.stopping = false;
-    this.slots = Array.from({ length: SLOTS }, () => this.runSlot());
+    this.slots = Array.from({ length: Math.max(1, Math.floor(SLOTS / this.config.copies)) }, () => this.runSlot());
   }
 
   /** Takes no new refund and waits for the ones in progress. */
@@ -144,7 +149,7 @@ export class RefundWorker implements BeforeApplicationShutdown {
     if (answer.status === 429 || answer.status === 500) return this.tryLater(sent, this.timings.backoffMs(sent.attempts));
     if (answer.status === 400) return this.giveToPerson(sent, 'the provider says the request is wrong');
     if (answer.status === 409) return this.giveToPerson(sent, 'the key was already used with other data');
-    await this.save(sent, 'unknown', { uncertain: true }); // the next claim looks it up
+    await this.save(sent, 'unknown', { uncertain: true, waitMs: this.timings.backoffMs(sent.attempts) }); // the next claim looks it up
   }
 
   /** The provider lists a refund for this order. It is ours only if we tried, and the amount fits. */

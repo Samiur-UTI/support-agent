@@ -20,9 +20,9 @@ export interface OrderFacts {
   message: string | null;
 }
 export interface LaterMessage { text: string; at: Date }
-/** `later`: what the same customer wrote after asking, oldest first. "Don't cancel" may be in there. */
-export type RefundRow = RefundForStaff & OrderFacts & { later: LaterMessage[]; later_count: number };
-export interface TaskRow extends OrderFacts { id: string; phone: string; kind: string; order_id: string | null; event_id: string | null; note: string; created_at: Date; is_open_return: boolean; language: Language | null }
+/** `waiting`: how many there are in all, also those that are not shown. `later`: what the same customer wrote after asking, oldest first. "Don't cancel" may be in there. */
+export type RefundRow = RefundForStaff & OrderFacts & { later: LaterMessage[]; later_count: number; waiting: number };
+export interface TaskRow extends OrderFacts { id: string; phone: string; kind: string; order_id: string | null; event_id: string | null; note: string; created_at: Date; is_open_return: boolean; language: Language | null; waiting: number }
 export interface ReportRow { day: string; created_at: Date; checked: number; confirmed_bdt: number; provider_bdt: number; problems: Problem[]; late: boolean }
 export interface OutboxRow { phone: string; order_id: string | null; kind: string; body: string; created_at: Date }
 
@@ -31,6 +31,8 @@ const NO_FACTS: OrderFacts = {
   item: null, total_bdt: null, payment: null, order_date: null, order_status: null, address: null, problems: null, message: null,
 };
 const LATER_SHOWN = 5;
+/** Cards of one kind on the first page. With thousands of them the page would be too big to open. */
+const SHOWN = 50;
 export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /**
@@ -50,7 +52,7 @@ export class StaffData {
   ) {}
 
   async refunds(brand: string): Promise<RefundRow[]> {
-    const refunds = await this.refundActions.list(brand);
+    const refunds = await this.refundActions.list(brand, SHOWN);
     const facts = await this.db.asStaff(brand, async (tx) => (await tx.query<OrderFacts & { order_id: string; later: LaterMessage[]; later_count: number }>(`
       select r.order_id, ${FACTS}, l.later, l.later_count
         from refunds r
@@ -69,12 +71,12 @@ export class StaffData {
   openTasks(brand: string): Promise<TaskRow[]> {
     // The order must belong to the same phone. A customer can write any order ID, and it may be someone else's.
     return this.db.asStaff(brand, async (tx) => (await tx.query<TaskRow>(`
-      select t.id, t.phone, t.kind, t.order_id, t.event_id, t.note, t.created_at, ${FACTS}, ${OPEN_RETURN} as is_open_return, m.form ->> 'language' as language
+      select t.id, t.phone, t.kind, t.order_id, t.event_id, t.note, t.created_at, ${FACTS}, ${OPEN_RETURN} as is_open_return, count(*) over ()::int as waiting, m.form ->> 'language' as language
         from tasks t
         left join orders o on o.brand = t.brand and o.order_id = t.order_id and o.phone = t.phone
         left join messages m on m.brand = t.brand and m.event_id = t.event_id and m.phone = t.phone
        where t.brand = $1 and t.state = 'open'
-       order by t.created_at, t.id`, [brand])).rows);
+       order by t.created_at, t.id limit $2`, [brand, SHOWN])).rows);
   }
 
   finishTask(brand: string, id: string, username: string): Promise<TaskResult> {

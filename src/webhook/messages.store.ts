@@ -25,15 +25,16 @@ export class MessagesStore {
   constructor(@Inject(Db) private readonly db: Db) {}
 
   /** Saves a new message, or finds the earlier copy. `clash` means the event ID belongs to a different message. */
-  save(m: CustomerMessage): Promise<(SavedMessage & { isNew: boolean }) | 'clash'> {
+  /** With `queued`, the sender gets the holding text at once, and pickup may take the message right away. */
+  save(m: CustomerMessage, queued = false): Promise<(SavedMessage & { isNew: boolean }) | 'clash'> {
     const hash = contentHash(m);
     return this.db.asCustomer(m.brand, m.phone, async (tx) => {
       // Two copies at once: the second waits here until the first is saved, then inserts nothing.
       const added = await tx.query(
-        `insert into messages (brand, event_id, phone, seq, sent_at, text, content_hash, next_at)
-         values ($1, $2, $3, $4, $5, $6, $7, now() + $8 * interval '1 second')
+        `insert into messages (brand, event_id, phone, seq, sent_at, text, content_hash, next_at, holding_sent_at)
+         values ($1, $2, $3, $4, $5, $6, $7, now() + $8 * interval '1 second', case when $9 then now() end)
          on conflict do nothing`,
-        [m.brand, m.eventId, m.phone, m.seq, m.sentAt, m.text, hash, MESSAGE_LEASE_SECONDS],
+        [m.brand, m.eventId, m.phone, m.seq, m.sentAt, m.text, hash, queued ? 0 : MESSAGE_LEASE_SECONDS, queued],
       );
       if (added.rowCount) return { isNew: true, state: 'received', reply: null, actions: null, policy_version: null, policy_start_date: null };
 

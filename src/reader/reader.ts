@@ -28,11 +28,14 @@ export class Reader {
     if (!this.model) return inRulesMode('there is no model');
     // During an outage only one message now and then tries the model. The others are answered at once.
     if (Date.now() < this.pausedUntil) return inRulesMode('the model failed several times and is paused');
+    // The pause is over. This message tries the model, and the others wait for its result before they try too.
+    if (this.failures >= FAILURES_BEFORE_PAUSE) this.pausedUntil = Date.now() + this.timings.pauseMs;
 
     let answer;
     try {
       answer = await this.ask(this.model, userText(m.brand, m.text, null));
       this.failures = 0;
+      this.pausedUntil = 0;
     } catch (e) {
       this.failures += 1;
       if (this.failures >= FAILURES_BEFORE_PAUSE) this.pausedUntil = Date.now() + this.timings.pauseMs;

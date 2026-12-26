@@ -35,6 +35,7 @@ describe('the report', () => {
   beforeAll(async () => {
     s = await refundSetup();
     report = new DailyReport(s.db, new PaymentsClient(testConfig({ paymentsUrl: s.providerUrl }, 'unused')));
+    report.timings.askAgainMs = 5;
   });
   afterAll(() => s.close());
   beforeEach(async () => { await clean(s.owner); s.provider.reset(); s.provider.lookupsWork = true; s.provider.duringLookup = async () => {}; });
@@ -76,6 +77,14 @@ describe('the report', () => {
     s.provider.lookupsWork = false;
     expect(await report.run('2026-12-26')).toBe(false);
     expect(await rows()).toEqual([]);
+  });
+
+  test('one lost answer is asked again and does not throw the report away', async () => {
+    await addRefund(s.owner);
+    s.provider.lookupsWork = false;
+    s.provider.duringLookup = async () => { setTimeout(() => { s.provider.lookupsWork = true; }, 1); };
+    expect(await report.run('2026-12-26')).toBe(true);
+    expect(await rows()).toHaveLength(3);
   });
 
   test('finished refunds older than a week are left out, unfinished ones never are', async () => {

@@ -26,7 +26,20 @@ const standIn: Model = {
   },
 };
 
-const module = process.env.LOAD_MODEL === 'stand-in' ? AppModule.with(loadConfig(), new ShopDecider(new Reader(standIn).read)) : AppModule.with(loadConfig());
+/** A stand-in in another process, so two copies of the app share its limits, and a test can switch it off. */
+const remote = (url: string): Model => ({
+  name: 'stand-in',
+  ask: async (_system, user, signal) => {
+    const res = await fetch(url, { method: 'POST', body: user, signal });
+    if (!res.ok) throw new Error(`the model answered ${res.status}`);
+    return { costUsd: 0, text: await res.text() };
+  },
+});
+if (process.env.LOAD_MEMORY) setInterval(() => process.stderr.write(`MEMORY ${Math.round(process.memoryUsage().rss / 1_048_576)}\n`), 500).unref();
+
+const { LOAD_MODEL = '' } = process.env;
+const other = LOAD_MODEL === 'stand-in' ? standIn : LOAD_MODEL.startsWith('http') ? remote(LOAD_MODEL) : null;
+const module = other ? AppModule.with(loadConfig(), new ShopDecider(new Reader(other).read)) : AppModule.with(loadConfig());
 const app = await NestFactory.create(module, { logger: ['error'] });
 await app.listen(0, '127.0.0.1');
 app.get(RefundWorker).start();

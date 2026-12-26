@@ -18,6 +18,7 @@ import { Returns } from './staff/returns.js';
 import { StaffController } from './staff/staff.controller.js';
 import { StaffData } from './staff/staff.data.js';
 import { TestCustomers } from './staff/test-customers.js';
+import { Gate } from './webhook/gate.js';
 import { MessagesStore } from './webhook/messages.store.js';
 import { MessagePickup } from './webhook/pickup.js';
 import { DECIDER, type Decider, MessageProcessor } from './webhook/process.js';
@@ -35,7 +36,7 @@ export class AppModule implements NestModule {
       module: AppModule,
       controllers: [HealthController, WebhookController, LoginController, StaffController],
       providers: [
-        { provide: CONFIG, useValue: config }, Db, PaymentsClient, MessagesStore, RefundWorker, DailyReport, RefundActions, MessageProcessor, MessagePickup,
+        { provide: CONFIG, useValue: config }, Db, PaymentsClient, Gate, MessagesStore, RefundWorker, DailyReport, RefundActions, MessageProcessor, MessagePickup,
         StaffLogin, StaffData, AuditData, Returns, TestCustomers, PolicyAdmin,
         ...(decider ? [{ provide: DECIDER, useValue: decider }] : []),
       ],

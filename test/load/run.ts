@@ -50,6 +50,7 @@ async function start(model: 'real' | 'stand-in') {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...env, ...(model === 'real' && { CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN }), LOAD_MODEL: model,
+      ...(model === 'stand-in' && { MESSAGES_PER_MINUTE: '100000' }), // the stand-in has no limit, so this measures the app
       BRAND_KEY_AURORA: 'a', BRAND_KEY_BYTEKART: 'b', BRAND_KEY_GREENLEAF: 'g', PAYMENTS_URL: mock.url, PROBE_KEY: 'p',
       DB_ROLE_SECRET: ROLE_SECRET, DB_HOST: at.hostname, DB_PORT: at.port, DB_NAME: name, STAFF_COOKIE_SECURE: 'false',
     },

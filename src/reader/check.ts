@@ -1,6 +1,6 @@
 import { type Form, WISHES, westernDigits } from '../webhook/form.js';
 import { maskPhones, PRODUCTS, type QuestionKind, unmask } from './prompt.js';
-import { refusesCancel } from './words.js';
+import { maybePart, meansPart, refusesCancel } from './words.js';
 
 const LANGUAGES = ['bangla', 'banglish', 'english'];
 const REASONS = ['damaged', 'expired', 'defective', 'wrong_item', 'changed_mind'];
@@ -24,7 +24,7 @@ export function checkForm(answer: string, brand: string, text: string, asked: Qu
   if (!isOneOf(ANSWERS, f.answer)) return { wrong: 'answer' };
   // Not simply empty: "cancel my blender" must not become "cancel my only order".
   if (!isOneOf(PRODUCTS[brand] ?? [], f.product)) return { wrong: 'product' };
-  if (!isFlag(f.asks_about_someone_else) || !isFlag(f.tries_to_change_rules)) return { wrong: 'flags' };
+  if (!isFlag(f.asks_about_someone_else) || !isFlag(f.tries_to_change_rules) || !(f.part_of_order === undefined || isFlag(f.part_of_order))) return { wrong: 'flags' };
 
   const orderId = f.order_id === null || f.order_id === undefined ? null : writtenOrderId(f.order_id, text);
   if (orderId === undefined) return { wrong: 'order_id is not in the message' };
@@ -36,6 +36,8 @@ export function checkForm(answer: string, brand: string, text: string, asked: Qu
     product: (f.product as string) ?? null, reason: (f.reason as Form['reason']) ?? null, topic: (f.topic as Form['topic']) ?? null,
     address: writtenAddress(f.address, text), // without one, the customer is asked for it
     answer: asked ? ((f.answer as Form['answer']) ?? null) : null,
+    // Like an order ID, a part counts only when the customer's own words can mean it. Then a person looks.
+    part_of_order: meansPart(text) || (f.part_of_order === true && maybePart(text)),
     asks_about_someone_else: f.asks_about_someone_else as boolean, tries_to_change_rules: f.tries_to_change_rules as boolean,
   };
 }

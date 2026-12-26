@@ -1,5 +1,5 @@
 import type { Language } from '../refunds/refund.texts.js';
-import type { Form, Topic, Wish } from '../webhook/form.js';
+import { type Form, type Topic, westernDigits, type Wish } from '../webhook/form.js';
 import { phonesIn, PRODUCTS } from './prompt.js';
 
 /**
@@ -19,7 +19,7 @@ export function readByWords(brand: string, text: string, ownPhone: string): Form
   return {
     language: languageOf(text), actions, topic,
     order_id: null, // the rules find it in the text themselves
-    product: (PRODUCTS[brand] ?? []).find((name) => ITEM_WORDS.some(([item, words]) => name.toLowerCase().includes(item) && words.test(t))) ?? null,
+    product: productsIn(brand, text)[0] ?? null,
     reason: null, address: null, answer: null, tries_to_change_rules: false,
     // Somebody else's number in a question is most likely about that person.
     asks_about_someone_else: !mayChange && !has(HUMAN) && phonesIn(text).some((p) => !ownPhone.endsWith(p.slice(-10))),
@@ -46,6 +46,12 @@ const ITEM_WORDS: [item: string, words: RegExp][] = [
   ['rice', start('rice|chal|চাল')], ['honey', start('honey|modhu|মধু')], ['oil', word('oil|tel|tel er|তেল|তেলের|তেলটা')],
 ];
 
+/** Every product of this shop that the text names. */
+export function productsIn(brand: string, text: string): string[] {
+  const t = text.toLowerCase().normalize('NFC');
+  return (PRODUCTS[brand] ?? []).filter((name) => ITEM_WORDS.some(([item, words]) => name.toLowerCase().includes(item) && words.test(t)));
+}
+
 const refusesOrCancels = (t: string) => start(CANCEL).test(t);
 
 /**
@@ -58,6 +64,28 @@ export function refusesCancel(text: string): boolean {
 }
 const DONT_CANCEL = /(?:don.?t|do not|never|not to|no need to|without)\s+(?:[a-z]+\s+){0,2}cancel/;
 const CANCEL_NOT = new RegExp(`(?:${CANCEL})\\p{L}*\\p{M}*(?:\\s+(?:order|ta|it|kor|koi|kr|den|dien|diyen|dorkar|hobe|hoy|chai|প্রয়োজন|দরকার|কর|কই|দিয়|দেন|চাই|হব)[\\p{L}\\p{M}]*){0,3}\\s+(?:na|nai|না|নাই)(?![\\p{L}\\p{M}])`, 'u');
+
+/**
+ * "Cancel 1 of the 3", "baki 2 ta lagbe": only a part of one order. It misses many ways to say this, so the model is asked too.
+ * It may also see a part where there is none. Then a person looks, and nothing is changed.
+ */
+export function meansPart(text: string): boolean {
+  const t = westernDigits(text).toLowerCase().normalize('NFC');
+  return PART.some((words) => words.test(t));
+}
+/** Weaker signs, too common to count alone: a number, "ekta", "only". Without any of them the model's "part" is a guess. */
+export function maybePart(text: string): boolean {
+  const t = westernDigits(text).toLowerCase().normalize('NFC').replace(/ord[-\s]?\d+/g, ' ');
+  return MAYBE.test(t);
+}
+const MAYBE = start('\\d|one|two|three|four|five|half|some|only|just|single|other|rest|ek|dui|du|tin|char|panch|koyek|kichu|ordhek|shudhu|sudhu|baki|এক|দু|তিন|চার|পাঁচ|কয়েক|কিছু|অর্ধেক|শুধু|বাকি');
+const PIECES = '(?:\\d{1,2}|one|two|three|ek|dui|tin|এক|দুই|তিন)\\s*(?:ta|ti|টা|টি|pcs?|pieces?|items?)?';
+const PART = [
+  new RegExp(`(?<![\\p{L}\\d-])${PIECES}\\s+(?:out )?of (?:the |my |these |those )?(?:\\d{1,2}|two|three|four|five|them|items)(?![\\p{L}\\d])`, 'u'),
+  new RegExp(`(?<![\\p{L}\\d-])(?:${PIECES})(?:r|er|ar|র|টার)?\\s*(?:[\\p{L}\\p{M}]+\\s+)?(?:moddhe|modhe|majhe|theke|মধ্যে|থেকে)\\s+(?:shudhu |শুধু )?${PIECES}(?![\\p{L}\\d])`, 'u'),
+  word('baki(?:ta|ti|gula|gulo|duita|ekta)?|বাকি(?:টা|টি|গুলা|গুলো)?'),
+  start('keep the (?:other|rest)|the (?:other|rest)[a-z0-9 ]{0,12} (?:is|are) (?:fine|ok|good)|not the (?:whole|entire|full) order|part of (?:the|my) order|partial'),
+];
 
 const BANGLISH = word('amar|ami|apni|apnar|apnader|ki|koren|korben|korbo|kore|den|din|er|ta|kobe|kothay|chai|hobe|ache|ase|ashe|bhai|lagbe|ferot|koto|na|nai|ekta|ekhon|ekhono');
 export function languageOf(text: string): Language {

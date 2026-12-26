@@ -112,6 +112,28 @@ describe('which order', () => {
     expect(keys(o)).toEqual(['no_such_order']);
   });
 
+  test('only a part of an order: a person looks, and nothing is cancelled or paid', () => {
+    for (const [wish, o] of [['cancel', order()], ['refund', delivered()], ['return', delivered()]] as const) {
+      const out = run(BYTEKART, [o], form([wish], { part_of_order: true }));
+      expectNoChange(out);
+      expect(out.tasks).toMatchObject([{ kind: 'part_of_order', orderId: 'ORD-1' }]);
+      expect(keys(out)).toEqual(['colleague_will_confirm']);
+    }
+    expect(kinds(run(BYTEKART, [order()], form(['cancel', 'keep_order'], { part_of_order: true })))).toEqual(['part_of_order']); // "cancel one, keep two"
+    expect(keys(run(BYTEKART, [order()], form(['cancel'], { part_of_order: true, order_id: 'ORD-9' })))).toEqual(['no_such_order']);
+    expect(kinds(run(BYTEKART, [order()], form(['status'], { part_of_order: true })))).toEqual([]); // only a question
+  });
+
+  test('two products and a change, without an order ID: nothing changes', () => {
+    const both = [order(), order({ order_id: 'ORD-2', item: 'Wireless earbuds' })];
+    const decided = (orders: Order[]) => decide({ message: { text: 'cancel the power bank and the earbuds', sentAt: TODAY, receivedAt: TODAY },
+      policy: { brand: 'x', version: 1, starts_at: new Date(0), settings: { ...SILENT, ...BYTEKART } }, orders, autoRefundedToday: 0, others: [] },
+    form(['cancel'], { product: 'Power bank' }), { products: ['Power bank', 'Wireless earbuds'] });
+    expectNoChange(decided(both));
+    expect(keys(decided(both))).toEqual(['one_order_at_a_time']);
+    expect(decided([order()]).cancel).toBeDefined(); // only one of them is an order
+  });
+
   test('two order IDs and a change: nothing changes', () => {
     const o = run(BYTEKART, two, form(['status', 'cancel'], { order_id: 'ORD-1' }), { text: 'Where is ORD-1? Cancel ORD-2' });
     expectNoChange(o);

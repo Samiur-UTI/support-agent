@@ -17,6 +17,8 @@ export interface Form {
   address: string | null;
   /** The answer to a question we asked. */
   answer: 'yes' | 'no' | 'unclear' | null;
+  /** A cancel, return or refund for only some of the items in one order. Forms from before prompt v3 don't have it. */
+  part_of_order?: boolean;
   asks_about_someone_else: boolean;
   tries_to_change_rules: boolean;
 }
