@@ -90,6 +90,7 @@ Run them one after another, not at the same time.
 ## Documents
 - [Orders: fixed, rejected, undecided](docs/orders-report.md)
 - [Evaluation](docs/evaluation-report.md), [load test](docs/load-test-report.md), [storm test](docs/storm-test-report.md), [kill test](docs/kill-test-report.md)
+- [Architecture](docs/architecture.md)
 - [Postmortem](docs/postmortem.md), [code review](docs/code-review.md)
 - [Releasing and rolling back](docs/release.md), [AI tools and their mistakes](docs/ai-usage.md)
 
