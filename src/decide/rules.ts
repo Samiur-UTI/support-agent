@@ -1,4 +1,5 @@
 import { type PolicySettings, SILENT, type Stage } from '../policy/settings.js';
+import { asksHowLong, neverCame, onlyUnderCondition } from '../reader/words.js';
 import type { Decision } from '../webhook/finish.js';
 import { type Form, orderIdsIn, ordersNamedIn, westernDigits, type Wish } from '../webhook/form.js';
 import type { Order, OrderStatus, OtherMessage, Situation } from './situation.js';
@@ -58,6 +59,9 @@ export function decide(s: Situation, read: Form, { readMore = false, rulesMode =
   if (wants('human')) return handOver(c);
 
   const wishes = wishesOf(form);
+  // "How long does a refund take?" is often read as "where is it?". Whoever has a refund or a cancelled order may really mean that one.
+  if (form.topic === 'refund_time' && !form.order_id && !wishes.includes('question') && asksHowLong(s.message.text)
+    && !s.orders.some((o) => o.refund || o.status === 'cancelled')) wishes.splice(0, Infinity, ...wishes.map((w) => (w === 'status' ? 'question' : w)));
   const changes = wishes.filter((w) => CHANGES.includes(w));
   if (rulesMode && (!wishes.length || changes.length)) {
     toPerson(c, 'read_message', null, 'The AI model did not read this message. Please read it and answer the customer. Nothing was changed.');
@@ -75,6 +79,11 @@ export function decide(s: Situation, read: Form, { readMore = false, rulesMode =
     return c.out;
   }
   if (changes.includes('cancel') && changes.length > 1) return say(c, 'which_change');
+  if (changes.includes('cancel') && onlyUnderCondition(s.message.text)) {
+    forOneOrder(c, 'cancel', isOpen, (_, o) => toPerson(c, 'cancel', o,
+      'The customer names a condition, such as "if it does not come by tomorrow". Nothing was cancelled. Please read the message and follow it up.'));
+    return c.out;
+  }
 
   for (const wish of wishes) WISH[wish](c);
   return c.out;
@@ -105,7 +114,8 @@ export function wishesOf(form: Pick<Form, 'actions' | 'topic'>): Wish[] {
   // "I will return the kurti, how many days do I have?" first needs an answer. It opens no return.
   if (wishes.has('question') && form.topic === 'returns') wishes.delete('return');
   // "Cancel it and give my money back": a cancel already sends the money back.
-  if (wishes.has('cancel')) { wishes.delete('refund'); wishes.delete('return'); }
+  // And its answer already says what happens next, so the status from before the cancel would only contradict it.
+  if (wishes.has('cancel')) { wishes.delete('refund'); wishes.delete('return'); wishes.delete('status'); }
   if (wishes.has('refund')) wishes.delete('return');
   return [...wishes];
 }
@@ -181,6 +191,10 @@ function status(c: Case): void {
     if (!o.status) { toPerson(c, 'check_order', o, 'The customer asks about this order, but its status is empty.'); continue; }
     say(c, 'order_status', { order: o.order_id, item: o.item, status: o.status });
     if (o.refund) sayRefundState(c, o);
+    if (o.status === 'delivered' && neverCame(c.s.message.text)) {
+      toPerson(c, 'not_received', o, 'The order data says delivered, but the customer says it never came. Please check with the courier.');
+      continue;
+    }
     const dhaka = c.policy.delivery_days_dhaka;
     const outside = c.policy.delivery_days_outside;
     if (!isOpen(o) || !dhaka || !outside) continue;
@@ -281,7 +295,7 @@ function changeAddress(c: Case, o: Order): void {
   const until = c.policy.address_change_until;
   if (!until) return toPerson(c, 'address_change', o, 'The customer wants another address. The policy does not say if that is possible.');
   if (!isBefore(o.status!, until)) return void say(c, 'address_too_late', { order: o.order_id });
-  if (!c.form.address) return void say(c, 'address_missing', { order: o.order_id });
+  if (!c.form.address || !isFullAddress(c.form.address)) return void say(c, 'address_missing', { order: o.order_id });
   c.out.addressChange = { orderId: o.order_id, seenStatus: o.status!, address: c.form.address };
   c.out.actions.push({ type: 'address_change', order_id: o.order_id });
   say(c, 'address_changed', { order: o.order_id, address: c.form.address });
@@ -434,6 +448,9 @@ function say(c: Case, key: string, facts: Line['facts'] = {}): Outcome {
   if (!c.out.lines.some((l) => JSON.stringify(l) === JSON.stringify(line))) c.out.lines.push(line);
   return c.out;
 }
+
+/** "My office" or "Uttara" is not enough for a courier. A number, or at least four words, could be. */
+const isFullAddress = (address: string) => /[0-9০-৯]/.test(address) || address.trim().split(/\s+/).length >= 4;
 
 const deliveryFacts = (dhaka: [number, number], outside: [number, number]) =>
   ({ dhaka_from: dhaka[0], dhaka_to: dhaka[1], outside_from: outside[0], outside_to: outside[1] });

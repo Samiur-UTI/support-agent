@@ -95,3 +95,27 @@ export function languageOf(text: string): Language {
   if (/[\u0980-\u09FF]/.test(text)) return 'bangla';
   return BANGLISH.test(text.toLowerCase()) ? 'banglish' : 'english';
 }
+
+const says = (words: RegExp, text: string) => words.test(text.toLowerCase().normalize('NFC').replaceAll('’', "'"));
+
+/** "How many days until ...": a question about the rule, not about one order. */
+export const asksHowLong = (text: string) => says(HOW_LONG, text);
+
+/**
+ * "If it does not come by tomorrow, cancel it", "I might cancel", "kal na ashle cancel koren". The form has no field for a condition,
+ * and a cancel can't be taken back. "If possible" and "if you can" are only polite. In doubt this says yes, and then a person looks.
+ */
+export const onlyUnderCondition = (text: string) => says(CONDITION, text);
+const CONDITION = new RegExp([
+  "(?<![a-z])(?:if(?! (?:possible|you can(?!'?t| ?not| only)|you could(?!n'?t| not)|you (?:need|have)|it(?:'s| is) possible|that(?:'s| is) possible|that's (?:ok|okay|fine)))|unless|in case|might|maybe|perhaps|otherwise|or (?:else|(?:just |please )?cancel)|wait (?:until|till)|(?:may(?! (?:i|we) )|thinking (?:of|about|to)|considering) (?:[a-z]+ ){0,3}cancel(?:l?ing)?)(?![a-z])",
+  '(?<![a-z])(?:jodi(?! (?:possible|shombhob|somvob|sombhob|paren))|hoyto|noile|nahole|nahoy|noyto|tarpor (?:cancel|batil)|na (?:paren|ashe|pathan) to|kina|(?:deri|late) (?:hole|korle)|na (?!bole|bhule|vule|tahole|taile|cancel)(?:[a-z]+ )?[a-z]+le)(?![a-z])',
+  '(?<![\\p{L}\\p{M}])(?:যদি(?! সম্ভব)|হয়তো|নইলে|নয়তো|নয়ত|নাহয়|কিনা|তারপর বাতিল|না (?:পারেন|আসে|পাঠান) তো|নাহলে|দেরি (?:হলে|করলে)|না (?!বলে|ভুলে|তাহলে|বাতিল)(?:[\\p{L}\\p{M}]+ )?[\\p{L}\\p{M}]+লে)(?![\\p{L}\\p{M}])',
+].join('|').normalize('NFC'), 'u');
+
+/** "It says delivered, but I never got it." About the item: "taka pai nai" is about the money. */
+export const neverCame = (text: string) => says(NOT_HERE, text) && !says(MONEY, text);
+const NOT_HERE = new RegExp([
+  "(?<![a-z])(?:never|not|did ?n'?t|have ?n'?t|has ?n'?t|was ?n'?t|is ?n'?t) (?:yet |been |actually )?(?:get|got|gotten|receive|received|come|came|arrive|arrived|reach|reached|delivered)(?![a-z])(?! (?:an? |the |my |any )?(?:invoice|receipt|bill|memo|reply|answer|response|call|sms|email))",
+  '(?<![a-z])(?:pai|pei|peye|ashe|ase|aase|pouche|pouchay|pouchai) ?(?:nai|ni|na)(?![a-z])',
+  '(?<![\\p{L}\\p{M}])(?:পাই ?(?:নি|নাই|না)|পেলাম না|আসে ?(?:নি|নাই)|পৌঁছায় ?(?:নি|নাই)|পৌঁছে ?(?:নি|নাই))(?![\\p{L}\\p{M}])',
+].join('|').normalize('NFC'), 'u');

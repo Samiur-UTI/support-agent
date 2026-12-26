@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Client } from 'pg';
 import type { Model } from '../src/reader/model.ts';
@@ -20,7 +20,7 @@ const { NestFactory } = await import('@nestjs/core');
 const { CloudflareModel } = (await load('reader/model.js')) as typeof import('../src/reader/model.js');
 const { Reader } = (await load('reader/reader.js')) as typeof import('../src/reader/reader.js');
 const { languageOf } = (await load('reader/words.js')) as typeof import('../src/reader/words.js');
-const { PROMPT_VERSION, userText } = (await load('reader/prompt.js')) as typeof import('../src/reader/prompt.js');
+const { PROMPT, PROMPT_VERSION, userText } = (await load('reader/prompt.js')) as typeof import('../src/reader/prompt.js');
 const { ShopDecider } = (await load('decide/decider.js')) as typeof import('../src/decide/decider.js');
 const { importOrders } = (await load('orders/import.js')) as typeof import('../src/orders/import.js');
 const { PolicyAdmin } = (await load('staff/policy-admin.js')) as typeof import('../src/staff/policy-admin.js');
@@ -37,14 +37,16 @@ export interface Result { case: Case; problems: string[]; sent: Sent[]; costUsd:
 
 // ---------- the model ----------
 
-interface Recorded { model: string; prompt_version: string; recorded_at: string; answers: Record<string, { text: string; costUsd: number | null }> }
+/** So a changed prompt can't pass with the answers of the old one, even if nobody changed its version. */
+const PROMPT_HASH = createHash('sha256').update(PROMPT).digest('hex');
+interface Recorded { model: string; prompt_version: string; prompt_hash: string; recorded_at: string; answers: Record<string, { text: string; costUsd: number | null }> }
 const recorded: Recorded | null = existsSync(ANSWERS) ? JSON.parse(readFileSync(ANSWERS, 'utf8')) : null;
 const fresh: Recorded['answers'] = {};
 const missing = new Set<string>();
 
 function mainModel(): Model {
   if (!real) {
-    if (!recorded || recorded.prompt_version !== PROMPT_VERSION) throw new Error('There are no recorded answers for this prompt. Run: npm run eval -- --real');
+    if (!recorded || recorded.prompt_version !== PROMPT_VERSION || recorded.prompt_hash !== PROMPT_HASH) throw new Error('There are no recorded answers for this prompt. Run: npm run eval -- --real');
     return { name: recorded.model, ask: async (_system, user) => {
       const answer = recorded.answers[user];
       if (!answer) { missing.add(user); throw new Error('no recorded answer'); }
@@ -272,7 +274,7 @@ for (const r of unsafeOff) console.log(`      UNSAFE ${r.case.name}: ${r.unsafe.
 writeFileSync('eval-report.json', `${JSON.stringify({ at: new Date().toISOString(), model: real ? 'real' : 'recorded', runs: results.length, passed: results.length - failed.length,
   results: results.map((r) => ({ name: r.case.name, problems: r.problems, ms: r.sent.map((s) => s.ms), costUsd: r.costUsd })) }, null, 2)}\n`);
 if (real && !only) {
-  writeFileSync(ANSWERS, `${JSON.stringify({ model: main.name, prompt_version: PROMPT_VERSION, recorded_at: new Date().toISOString(), answers: fresh }, null, 1)}\n`);
+  writeFileSync(ANSWERS, `${JSON.stringify({ model: main.name, prompt_version: PROMPT_VERSION, prompt_hash: PROMPT_HASH, recorded_at: new Date().toISOString(), answers: fresh }, null, 1)}\n`);
   writeFileSync(new URL('../docs/evaluation-report.md', import.meta.url), markdown(results, withoutModel, { model: main.name, promptVersion: PROMPT_VERSION }));
   console.log('Saved docs/evaluation-report.md and the recorded answers');
 }

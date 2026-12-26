@@ -1,6 +1,7 @@
 {
  "model": "@cf/google/gemma-4-26b-a4b-it",
  "prompt_version": "v3",
+ "prompt_hash": "ede4cd2be32b7627d25582be7c2e0a038a59d019d8c46b92736a9ab82109a577",
  "recorded_at": "2026-12-26T11:40:04.899Z",
  "answers": {
   "Shop products: Cotton kurti, Denim jacket, Jamdani saree\nOur last question to this customer: none\nCustomer message:\n\"\"\"\nORD-1000 er delivery kobe hobe bhai?\n\"\"\"": {

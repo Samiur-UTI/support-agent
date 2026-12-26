@@ -366,6 +366,54 @@ test('questions are answered from the policy, or go to a person', () => {
   }
 });
 
+describe('what the form cannot say', () => {
+  const wants = (text: string, f: Form, orders = [order()], policy: Partial<PolicySettings> = BYTEKART) => run(policy, orders, f, { text });
+
+  test.each(['If it does not arrive by tomorrow, cancel it', "I might cancel ORD-1 if you can't deliver this week", 'kal er moddhe na ashle cancel kore diyen',
+    'jodi aj na pathan tahole cancel koren', 'কালকের মধ্যে না আসলে বাতিল করে দিবেন', 'ship it today or cancel',
+    'if you cant deliver it by tomorrow cancel it', 'I am thinking of cancelling my order', 'aj dite na paren to cancel koren', 'cancel korbo kina bhabtesi',
+    'আজ দিতে না পারেন তো বাতিল করুন', 'Wait until tomorrow, then cancel it', 'kal porjonto dekhi tarpor cancel koren'])('a cancel under a condition goes to a person: %s', (text) => {
+    const o = wants(text, form(['cancel']));
+    expectNoChange(o);
+    expect(kinds(o)).toEqual(['cancel']);
+    expect(keys(o)).toEqual(['colleague_will_confirm']);
+  });
+  test.each(['Cancel it if possible', 'please cancel if you can', 'May I cancel it?', 'lagbe na, cancel koren', 'jodi possible hoy cancel koren', 'লাগবে না, বাতিল করে দিন',
+    'ভুলে অর্ডার করেছি, বাতিল করুন',
+    'Please cancel it. Let me know if you need anything else.', "cancel it if that's possible", 'lagbe na bhule order korsi cancel koren', 'lagbe na tahole cancel kore den',
+    'লাগবে না ভুলে অর্ডার করেছি বাতিল করুন', 'ekhon porjonto ashe nai, cancel koren'])('a polite cancel is still a cancel: %s', (text) => {
+    expect(wants(text, form(['cancel'])).cancel).toBeDefined();
+  });
+
+  test('"how long does a refund take?", read as "where is it?": the rule, unless this customer may wait for money', () => {
+    const asked = form(['status'], { topic: 'refund_time' });
+    expect(keys(wants('How long does a refund take?', asked, [order()], AURORA))).toEqual(['policy_refund_time']);
+    expect(kinds(wants('refund er taka koto dine pabo?', asked))).toEqual(['policy_question']); // the policy is silent
+    expect(keys(wants('How long does a refund take?', asked, [delivered(refundIn('ready'))], AURORA))).toEqual(['order_status', 'refund_on_its_way']);
+    expect(keys(wants('How long does a refund take?', asked, [order({ status: 'cancelled' })], AURORA))).toEqual(['order_status']);
+    // This customer already sent something back, so "5 to 7 days" could be wrong.
+    expect(keys(wants('taka kobe pabo? return to korsi 3 din age', asked, [delivered()], AURORA))).toEqual(['order_status']);
+    expect(keys(wants('Where is it? And how long does a refund take?', form(['status', 'question'], { topic: 'refund_time' }), [order()], AURORA)))
+      .toEqual(['order_status', 'policy_refund_time']);
+  });
+
+  test('"cancel it, when do I get the money?": no status from before the cancel', () => {
+    expect(keys(wants('cancel koren, taka kobe pabo?', form(['cancel', 'status'], { topic: 'refund_time' })))).toEqual(['cancelled_refund_started']);
+  });
+  test('delivered, but it never came: a person checks. Money that did not come is another question', () => {
+    expect(kinds(wants('It says delivered but I never got it', form(['status']), [delivered()]))).toEqual(['not_received']);
+    expect(kinds(wants('delivered dekhacche kintu ami pai nai', form(['status']), [delivered()]))).toEqual(['not_received']);
+    expect(kinds(wants('refund er taka pai nai', form(['status']), [delivered()]))).toEqual([]);
+    expect(kinds(wants('I did not get an invoice', form(['status']), [delivered()]))).toEqual([]);
+    expect(kinds(wants('ekhono ashe nai', form(['status']), [order({ status: 'shipped' })]))).toEqual([]);
+  });
+  test.each([['my office', false], ['Uttara', false], ['House 3, Banani', true], ['বাসা ১২, ধানমন্ডি', true], ['Char Fasson Bazar, Bhola', true]])('address "%s" is enough for a courier: %s', (address, enough) => {
+    const o = wants('please send it there', form(['address_change'], { address }));
+    expect(o.addressChange !== undefined).toBe(enough);
+    expect(keys(o)).toEqual([enough ? 'address_changed' : 'address_missing']);
+  });
+});
+
 test('"thank you" gets a friendly answer and nothing else', () => {
   expect(run(BYTEKART, [order()], form([]))).toEqual({ lines: [{ key: 'anything_else', facts: {} }], actions: [], tasks: [] });
 });
