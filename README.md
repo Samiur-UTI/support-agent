@@ -23,7 +23,7 @@ Send a message:
 ```bash
 curl -X POST http://localhost:3000/webhook \
   -H 'Content-Type: application/json' -H 'X-Brand-Key: local-aurora-key' \
-  -d '{"event_id":"e02","tenant":"aurora","from":"+8801711000001","seq":2,"sent_at":"2026-12-21T10:00:40+06:00","text":"ORD-2001 er status ki?"}'
+  -d '{"event_id":"try-1","tenant":"aurora","from":"+8801711000001","seq":0,"sent_at":"2026-12-21T09:59:00+06:00","text":"ORD-2001 er status ki?"}'
 ```
 
 Send it again: the stored answer comes back, and nothing happens twice. The other sample lines are in `test/fixtures/events.jsonl`.
